@@ -9,7 +9,16 @@
   function norm(s) {
     return String(s == null ? '' : s).trim().toLowerCase()
       .replace(/ß/g, 'ss').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
-      .replace(/[„“"»«]/g, '').replace(/\s+/g, ' ').replace(/[.,;:!?]+$/, '');
+      .replace(/[„“"»«]/g, '').replace(/([a-z0-9])-([a-z0-9])/g, '$1$2') // E-Mail = Email
+      .replace(/\s+/g, ' ').replace(/[.,;:!?]+$/, '');
+  }
+  // the same sentence with contractions written out: zum = zu dem, im = in dem …
+  var EXPAND = { zum: 'zu dem', zur: 'zu der', im: 'in dem', ins: 'in das', am: 'an dem', ans: 'an das', vom: 'von dem', beim: 'bei dem', aufs: 'auf das', "geht's": 'geht es', "gibt's": 'gibt es' };
+  function canon(s) {
+    return String(s).replace(/[„“"»«]/g, '').split(/\s+/).map(function (t) {
+      var w = norm(t.replace(/[.,;:!?]+$/, ''));
+      return EXPAND[w] || w;
+    }).filter(Boolean).join(' ').replace(/[.,;:!?]/g, '');
   }
   function bare(s) { // umlauts dropped entirely: Bahnhofe == Bahnhöfe
     return String(s).toLowerCase().replace(/ß/g, 'ss').replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u');
@@ -361,6 +370,13 @@
     var res = { ok: false, typo: false, best: best.a, marks: [], notes: [], tips: [] };
     var et = best.et, ops = best.al.ops;
     if (best.al.cost === 0) res.ok = true;
+    // only a contraction or a hyphen differs (zu dem Bahnhof = zum Bahnhof): that is right too
+    if (!res.ok) {
+      var cg = canon(givenRaw), same = [].concat(answers).filter(function (a) { return canon(a) === cg; })[0];
+      if (same !== undefined) {
+        return { ok: true, typo: false, best: same, marks: gt.map(function (t) { return { t: t.w, s: 'ok' }; }), notes: [], tips: [] };
+      }
+    }
 
     // moves: same token missing in one place and extra in another
     var extras = ops.filter(function (o) { return o.op === 'extra'; });
@@ -458,5 +474,5 @@
     return out;
   }
 
-  window.DU_DIAG = { word: word, sentence: sentence, charDiff: charDiff, norm: norm, lev: lev, genderHint: genderHint };
+  window.DU_DIAG = { word: word, sentence: sentence, charDiff: charDiff, norm: norm, canon: canon, lev: lev, genderHint: genderHint };
 })();

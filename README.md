@@ -43,12 +43,17 @@ zase načíst a sloučit.
   poslech s otázkami (čte hlas zařízení), C-test, čtení, psaní s kontrolou zadání a vzorovým textem.
 - **Vysvětlení chyb** (`site/js/diagnose.js`): pozná špatný pád členu, koncovku přídavného jména, slabý tvar silného
   slovesa, ge- u příčestí, předložku podle češtiny, množné číslo, rod, přehlásku, překlep i sloveso na špatném místě.
-  Volitelně podrobné vysvětlení od Claude s vlastním API klíčem (Já → Nastavení → Oprava textů pomocí AI).
+  Volitelně podrobné vysvětlení od Claude s vlastním API klíčem (Já → Nastavení → Oprava pomocí AI; „Vyzkoušet klíč“ ověří, že funguje).
+- **Méně falešných chyb**: u slovíček uzná i jiný překlad, který zná slovník (večeře → das Abendbrot, se správným členem),
+  poznámku „+ Dat.“ v odpovědi nevyžaduje, zum = zu dem, E-Mail = Email. U doplňování, překladu, diktátu i skládání vět
+  jde klepnout na „Moje odpověď je taky správná“ – variantu si aplikace zapamatuje. S API klíčem se chybná odpověď
+  automaticky ověří u Claude a uzná, pokud je taky správně (vypnout: Já → Nastavení → Oprava pomocí AI).
 - **Opakování v rozestupech**: každý úkol se vrací po 1, 2, 4, 8, 16, 35, 70 dnech; opakování na dnes je na kartě Dnes.
 - **Slovník** (karta Slovník, v cvičení lupa nahoře nebo klepnutí na slovo): 168 000 německých hesel z Wiktionary, hledání i podle tvaru
   (ging → gehen) a česky (pes → der Hund). Bez českého překladu ukáže anglický překlad a německý výklad.
   Slova jde přidat do **Mých slovíček**, která se procvičují s opakováním.
-- **Karta postavy** (karta Já): 13 dovedností s úrovní, XP, úspěšností a slabým místem; odhad úrovně A2–B1.
+- **Karta postavy** (karta Já): 13 dovedností s úrovní a XP, dosažená úroveň A1–B1 a další cíl. Dosažená úroveň už nespadne,
+  ukazuje se, co máš za sebou (žádná procenta úspěšnosti); nezačaté dovednosti jsou schované v „Ještě tě čeká“.
 - **Vzhled**: světlý / tmavý / podle systému a barva zvýraznění (Já → Nastavení → Vzhled).
 
 ## Přegenerování bank.js

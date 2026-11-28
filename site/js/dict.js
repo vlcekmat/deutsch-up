@@ -4,6 +4,7 @@
    DU_DICT.load()            -> Promise (core loaded)
    DU_DICT.lookup(word)      -> Promise<[entry]>  exact word or inflected form
    DU_DICT.search(query)     -> Promise<{ exact: [entry], more: [entry], cz: bool }>
+   DU_DICT.czToDe(czech)     -> Promise<[entry]>  German words the dictionary gives as translations of a Czech word
    DU_DICT.ready()           -> bool
    DU_DICT.downloadAll(onProgress) -> Promise   fetch every shard so the whole dictionary works offline */
 (function () {
@@ -145,8 +146,16 @@
     });
   }
 
+  function czToDe(q) {
+    return load().then(function () {
+      var out = [];
+      (core.cs[foldCz(String(q).trim())] || []).forEach(function (w) { (byWord[w.toLowerCase()] || []).forEach(function (e) { if (out.indexOf(e) < 0) out.push(e); }); });
+      return out;
+    });
+  }
+
   window.DU_DICT = {
-    load: load, cacheCore: cacheCore, lookup: lookup, search: search, downloadAll: downloadAll,
+    load: load, cacheCore: cacheCore, lookup: lookup, search: search, downloadAll: downloadAll, czToDe: czToDe,
     ready: function () { return !!core; },
     info: function () { return info; },
     fold: fold

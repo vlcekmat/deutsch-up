@@ -142,7 +142,10 @@ test('character sheet shows skill levels from past results', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Karta postavy' })).toBeVisible();
   const skills = page.locator('.skill');
   await expect(skills).toHaveCount(13);
-  await expect(page.locator('.skill', { hasText: 'Slovesné vazby' })).toContainText('úspěšnost 30 %');
+  // no accuracy percentages: what you got right and where to go next
+  await expect(page.locator('.skill', { hasText: 'Slovesné vazby' })).toContainText('6 správných odpovědí');
+  await expect(page.locator('.skill', { hasText: 'Slovesné vazby' })).not.toContainText('%');
+  await expect(page.getByText('Ještě tě čeká')).toBeVisible();
   await expect(page.locator('.skill', { hasText: 'Slovesné vazby' }).locator('.lv')).toHaveText('Úr. 2');
   await page.locator('.skill', { hasText: 'Slovesné vazby' }).getByRole('button', { name: 'Trénovat' }).click();
   await expect(page.locator('#stage .card')).toBeVisible();
@@ -328,10 +331,21 @@ test('character sheet estimates a CEFR level for each skill', async ({ page }) =
   await page.reload();
   await goTab(page, 'me');
   const prep = page.locator('.skill', { hasText: 'Předložky' });
-  await expect(prep.locator('.cefr')).toHaveText('A2');
-  await expect(prep.locator('.cefr-line')).toContainText('A2 ✓');
-  await expect(prep.locator('.cefr-line')).toContainText('B2 –');
+  await expect(prep.locator('.cefr')).toHaveText('A2 ✓');
+  await expect(prep.locator('.goal')).toContainText(/(Další cíl|Na cestě k): B1|Na cestě k B1/);
+  await expect(page.locator('.goal-hero')).not.toContainText('−');
   await expect(page.locator('.skill', { hasText: 'Pasivum' }).locator('.cefr')).toHaveCount(0);
+
+  // a reached level stays reached after new mistakes; the goal says what to fix instead of showing a low score
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('de-prog-v1'));
+    Object.keys(p.seen).slice(0, 6).forEach((id) => { p.wrong[id] = 9; });
+    localStorage.setItem('de-prog-v1', JSON.stringify(p));
+  });
+  await page.reload();
+  await goTab(page, 'me');
+  await expect(prep.locator('.cefr')).toHaveText('A2 ✓');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('de-prog-v1')).cefr)).toMatchObject({ predl: 2 });
 });
 
 test('listening uses the pre-recorded clips: right voice per speaker, works from the offline cache with ranges', async ({ page, context }) => {

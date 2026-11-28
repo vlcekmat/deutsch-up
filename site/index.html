@@ -425,6 +425,12 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
 .cefr { font: 700 13px var(--body); padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--mark) 30%, transparent); border: 1px solid var(--mark); }
 .cefr-line { display: flex; gap: 12px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .cefr-line .ok { color: var(--ok); font-weight: 600; }
+.goal-hero { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--mark) 18%, transparent); }
+.goal-hero b { font: 700 24px/1.2 var(--display); }
+.stats.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.skill .goal { color: var(--ink); }
+.skill p { margin: 0; }
+.skill .top { flex-wrap: wrap; }
 
 /* ---------- phone app shell: tab bar, top bar, views ---------- */
 html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -605,6 +611,38 @@ details textarea { font-size: 16px; }
   function matches(given, expected) {
     var g = norm(given);
     return arr(expected).some(function (e) { return norm(e) === g; });
+  }
+  // accepted answers: the bank's, the ones the learner marked as also right, and without a case note (teilnehmen an + Dat.)
+  function answersOf(it) {
+    var out = [];
+    arr(it.answer).concat((prog.alt && prog.alt[it.id]) || []).forEach(function (a) {
+      out.push(a);
+      var b = String(a).replace(/\s*\+\s*(Akk|Dat|Gen|Nom)\.?\s*$/i, '');
+      if (b !== a) out.push(b);
+    });
+    return out;
+  }
+  function czOfPrompt(it) {
+    var m = it && isVocab(it) ? String(it.prompt || '').match(/^([^→]+?)\s*→\s*___/) : null;
+    return m ? m[1].replace(/\([^)]*\)/g, '').trim() : null;
+  }
+  // Czech → German vocabulary: is the answer another translation the dictionary knows (with the right article)?
+  function synonymOf(it, v) {
+    var cz = czOfPrompt(it);
+    if (!cz || !DICT || !DICT.czToDe) return Promise.resolve(null);
+    var words = String(v).trim().split(/\s+/), art = /^(der|die|das)$/i.test(words[0]) && words.length > 1 ? words.shift().toLowerCase() : '';
+    var w = words.join(' '), needArt = /člen \+ slovo/.test(it.prompt);
+    var check = DICT.czToDe(cz).then(function (list) {
+      var hit = list.filter(function (e) { return norm(e.w) === norm(w); })[0];
+      if (!hit) return null;
+      if (hit.p === 'noun') {
+        var arts = String(hit.g || '').split('').map(function (g) { return ART_OF[g]; }).filter(Boolean);
+        if (needArt && (!art || (arts.length && arts.indexOf(art) < 0))) return null;
+        return (art || arts[0] ? (art || arts[0]) + ' ' : '') + hit.w;
+      }
+      return needArt || art ? null : hit.w;
+    }).catch(function () { return null; });
+    return Promise.race([check, new Promise(function (r) { setTimeout(function () { r(null); }, 3000); })]);
   }
   function stripCue(t) { return String(t).replace(/\s*\([^)]*\)/g, ''); }
   function cuefy(text) {
@@ -935,15 +973,22 @@ details textarea { font-size: 16px; }
     ctx.card.append(sent);
     ctx.trAnchor = sent;
 
-    var hintEl = null;
+    var hintEl = null, checking = false;
     var check = function () {
       var v = input.value;
+      if (checking) return;
       if (!norm(v)) { input.focus(); return; }
-      var ok = matches(v, it.answer);
+      checking = true;
       input.disabled = true;
-      input.classList.add(ok ? 'ok' : 'bad');
-      complete(ctx, [{ given: v.trim(), expected: first, correct: ok, tag: it.tag || '', skipped: false }],
-        { label: filled(it) });
+      ctx.given = v.trim();
+      var done = function (ok, syn) {
+        input.classList.add(ok ? 'ok' : 'bad');
+        complete(ctx, [{ given: v.trim(), expected: first, correct: ok, tag: it.tag || '', skipped: false }],
+          { label: filled(it), synonym: syn || null });
+      };
+      if (matches(v, answersOf(it))) { done(true); return; }
+      // another German word for the same Czech word (večeře → das Abendbrot) is right too
+      synonymOf(it, v).then(function (syn) { done(!!syn, syn); });
     };
     var skip = function () {
       input.disabled = true;
@@ -1251,6 +1296,7 @@ details textarea { font-size: 16px; }
     else if (kind === 'ctest') head = 'Správně ' + nOk + ' z ' + parts.length + '.';
     else head = skipped ? 'Nevadí, tady je řešení.' : 'Tentokrát ne – podívej se, co se stalo.';
     var box = h('div', { class: 'fb ' + cls }, h('h3', { text: head }), learnNote(it, L, allOk));
+    if (allOk && o && o.synonym) box.append(h('p', { class: 'txt', text: 'Taky správně – ' + o.synonym + ' = ' + czOfPrompt(it) + ' (podle slovníku). V kurzu je: ' + arr(it.answer)[0] + '.' }));
 
     if (kind === 'ctest') {
       var wrong = parts.filter(function (p) { return !p.correct; });
@@ -1288,7 +1334,7 @@ details textarea { font-size: 16px; }
     var body = allOk ? it.short : it.explain;
     if (body && !(allOk && (kind === 'sentence' || kind === 'order' || kind === 'listen'))) box.append(h('p', { class: 'txt', text: (allOk ? '' : 'Pravidlo: ') + body }));
     else if (body && allOk && it.short && it.short !== body) box.append(h('p', { class: 'txt', text: it.short }));
-    if (!allOk && !skipped && (kind === 'sentence' || kind === 'order' || kind === 'listen') && ctx) box.append(acceptAndAsk(ctx));
+    if (!allOk && !skipped && (kind === 'sentence' || kind === 'order' || kind === 'listen' || kind === 'fill') && ctx) box.append(acceptAndAsk(ctx));
     if (isVocab(it) && it.lemma) box.append(addLemmaBtn(it.lemma));
     if (kind === 'choice' && it.evidence) {
       box.append(h('p', { class: 'evidence' }, h('span', { class: 'lbl', text: 'Důkaz v textu' }), it.evidence));
@@ -1308,22 +1354,34 @@ details textarea { font-size: 16px; }
     var it = ctx.it;
     var wrap = h('div', { style: 'display:grid;gap:8px' });
     var row = h('div', { class: 'actions' });
-    if (it.kind === 'sentence' && ctx.given) {
-      row.append(h('button', { class: 'btn ghost', type: 'button', text: 'Moje verze je taky správně', onclick: function () { acceptOwn(ctx); } }));
+    if (ctx.given) {
+      row.append(h('button', { class: 'btn ghost', type: 'button', text: (it.kind || 'fill') === 'fill' ? 'Moje odpověď je taky správná' : 'Moje verze je taky správně', onclick: function () { acceptOwn(ctx); } }));
     }
     var aiOut = h('div');
-    row.append(h('button', { class: 'btn ghost', type: 'button', text: aiCfg ? 'Vysvětlit (AI)' : 'Vysvětlit podrobněji (AI)', onclick: function (e) {
-      var b = e.currentTarget;
-      if (!aiCfg) { aiOut.replaceChildren(h('p', { class: 'tips', text: 'Podrobné vysvětlení od Claude: vlož svůj API klíč v Nastavení → Oprava textů pomocí AI. Bez klíče funguje všechno ostatní.' })); return; }
-      b.disabled = true;
-      aiOut.replaceChildren(h('p', { class: 'meta', text: 'Ptám se Claude…' }));
-      aiSentence(it, ctx.given).then(function (r) { aiOut.replaceChildren(aiResultEl(r, ctx)); }, function (err) { b.disabled = false; aiOut.replaceChildren(h('p', { class: 'err', text: aiErr(err) })); });
-    } }));
+    var ask = function (b, auto) {
+      if (b) b.disabled = true;
+      aiOut.replaceChildren(h('p', { class: 'meta', text: auto ? 'Claude ověřuje, jestli tvoje odpověď není taky správně…' : 'Ptám se Claude…' }));
+      aiSentence(it, ctx.given).then(function (r) {
+        // Claude says the answer is right too: count it as right, as if the learner had tapped the button
+        if (auto && r.verdict === 'correct' && ctx.given && ctx.card.isConnected && ex && ex.items[ctx.idx] === it) {
+          acceptOwn(ctx, 'Claude potvrdil, že tvoje odpověď je taky správně' + (r.summary ? ': ' + r.summary : '.'));
+          return;
+        }
+        aiOut.replaceChildren(aiResultEl(r, ctx));
+      }, function (err) { if (b) b.disabled = false; aiOut.replaceChildren(h('p', { class: 'err', text: aiErr(err) })); });
+    };
+    var aiBtn = h('button', { class: 'btn ghost', type: 'button', text: aiCfg ? 'Vysvětlit (AI)' : 'Vysvětlit podrobněji (AI)', onclick: function (e) {
+      if (!aiCfg) { aiOut.replaceChildren(h('p', { class: 'tips', text: 'Podrobné vysvětlení od Claude: vlož svůj API klíč v Já → Nastavení → Oprava pomocí AI. Bez klíče funguje všechno ostatní.' })); return; }
+      ask(e.currentTarget, false);
+    } });
+    row.append(aiBtn);
     wrap.append(row, aiOut);
+    if (aiCfg && aiCfg.auto !== false && ctx.given) ask(aiBtn, true);
     return wrap;
   }
-  function acceptOwn(ctx) {
+  function acceptOwn(ctx, why) {
     var it = ctx.it, i = ctx.idx, L = learn[i];
+    ctx.card.querySelectorAll('input.gap.bad').forEach(function (x) { x.classList.remove('bad'); x.classList.add('ok'); });
     prog.alt = prog.alt || {};
     var list = prog.alt[it.id] || (prog.alt[it.id] = []);
     if (list.indexOf(ctx.given) < 0) list.push(ctx.given);
@@ -1338,16 +1396,22 @@ details textarea { font-size: 16px; }
     var parts = [{ given: ctx.given, expected: ctx.given, correct: true, tag: it.tag || '' }];
     ctx.diag = null;
     showFeedback(ctx, parts, { label: it.cz || '' }, L);
-    ctx.slot.querySelector('.fb').append(h('p', { class: 'tips', text: 'Uznáno. Tuhle variantu si aplikace pamatuje a příště ji přijme.' }));
+    ctx.slot.querySelector('.fb').append(h('p', { class: 'tips', text: (why ? why + ' ' : '') + 'Uznáno. Tuhle variantu si aplikace pamatuje a příště ji přijme.' }));
   }
 
   var AI_KEY = 'de-ai-v1';
   var aiCfg = (function () { try { var c = JSON.parse(localStorage.getItem(AI_KEY) || 'null'); return c && c.key ? c : null; } catch (e) { return null; } })();
   function aiErr(e) {
-    if (e && (e.status === 401 || e.status === 403)) return 'Klíč nefunguje. Zkontroluj ho v Nastavení.';
-    if (e && e.status === 429) return 'Moc dotazů najednou nebo došel kredit. Zkus to za chvíli.';
+    var msg = e && e.apiMsg ? String(e.apiMsg) : '';
+    if (e && (e.status === 401 || e.status === 403)) return 'Klíč nefunguje (' + (msg || 'neplatný klíč') + '). Zkontroluj ho v Já → Nastavení.';
+    if (/credit balance|billing|purchase credits/i.test(msg)) return 'Na účtu Anthropic není kredit. Dobij ho na console.anthropic.com → Billing (stačí pár dolarů).';
+    if (e && e.status === 429) return 'Moc dotazů najednou (' + (msg || 'limit') + '). Zkus to za chvíli.';
+    if (e && (e.status === 529 || e.status >= 500)) return 'Claude je teď přetížený (' + e.status + '). Zkus to za chvíli.';
+    if (e && e.status) return 'Claude vrátil chybu ' + e.status + (msg ? ': ' + msg : '') + '.';
     if (e && e.refusal) return 'Claude na tohle neodpověděl.';
-    return navigator.onLine === false ? 'AI vysvětlení potřebuje internet.' : 'Nepodařilo se spojit s Claude. Zkus to znovu.';
+    if (e && e.cut) return 'Odpověď od Claude se nevešla do limitu. Zkus to znovu.';
+    if (e && e.bad) return 'Odpovědi od Claude se nedalo porozumět. Zkus to znovu.';
+    return navigator.onLine === false ? 'AI vysvětlení potřebuje internet.' : 'Nepodařilo se spojit s Claude (' + (e && e.message || 'síť') + '). Zkus to znovu.';
   }
   // Direct browser call with the user's own key (stored only in this browser).
   function claude(system, user, schema) {
@@ -1358,17 +1422,23 @@ details textarea { font-size: 16px; }
         'anthropic-dangerous-direct-browser-access': 'true', 'anthropic-beta': 'server-side-fallback-2026-07-01'
       },
       body: JSON.stringify({
-        model: 'claude-opus-5-5', max_tokens: 4000, fallbacks: 'default',
+        model: 'claude-opus-5-5', max_tokens: 16000, fallbacks: 'default',
         output_config: { effort: 'low', format: { type: 'json_schema', schema: schema } },
         system: system, messages: [{ role: 'user', content: user }]
       })
     }).then(function (r) {
-      if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
-      return r.json();
+      if (r.ok) return r.json();
+      // keep the API's own explanation (no credit, bad key, overloaded …) so the learner sees what is wrong
+      return r.json().catch(function () { return null; }).then(function (body) {
+        var e = new Error('HTTP ' + r.status); e.status = r.status;
+        e.apiMsg = body && body.error ? body.error.message : ''; e.apiType = body && body.error ? body.error.type : '';
+        throw e;
+      });
     }).then(function (res) {
       if (res.stop_reason === 'refusal') { var e2 = new Error('refusal'); e2.refusal = true; throw e2; }
+      if (res.stop_reason === 'max_tokens') { var e3 = new Error('max_tokens'); e3.cut = true; throw e3; }
       var t = (res.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
-      return JSON.parse(t);
+      try { return JSON.parse(t); } catch (x) { var e4 = new Error('bad json'); e4.bad = true; throw e4; }
     });
   }
   var AI_SYSTEM = 'Jsi trpělivý učitel němčiny pro Čecha na úrovni A2–B1. Opravuješ jeho německé věty a texty. ' +
@@ -1386,10 +1456,14 @@ details textarea { font-size: 16px; }
     }
   };
   function aiSentence(it, given) {
-    var task = it.kind === 'listen' ? 'Diktát. Správný text: ' + it.text
-      : it.kind === 'order' ? 'Seřazení slov do věty. Vzor: ' + it.answer.join(' | ')
-      : 'Překlad z češtiny: „' + it.cz + '“. Vzorové překlady: ' + it.answer.join(' | ');
-    return claude(AI_SYSTEM, task + '\nOdpověď studenta: ' + given + '\nJe odpověď správná? Vysvětli chyby.', AI_SCHEMA);
+    var about = (it.tag ? ' Úkol procvičuje: ' + it.tag + '.' : '') + (it.hint ? ' Nápověda k úkolu: ' + it.hint + '.' : '');
+    var task = it.kind === 'listen' ? 'Diktát (student píše, co slyší). Správný text: ' + it.text
+      : it.kind === 'order' ? 'Seřazení daných slov do věty. Vzor: ' + it.answer.join(' | ')
+      : it.kind === 'sentence' ? 'Překlad z češtiny: „' + it.cz + '“. Vzorové překlady: ' + it.answer.join(' | ') + '.' + about
+      : 'Doplňovací úkol – student doplňuje mezeru ___ v zadání: „' + it.prompt + '“' + (it.tr ? ' (česky: ' + it.tr + ')' : '') +
+        '. Vzorová odpověď: ' + arr(it.answer).join(' | ') + '.' + about + ' Posuzuj jen doplněný text v kontextu zadání.';
+    return claude(AI_SYSTEM, task + '\nOdpověď studenta: ' + given +
+      '\nJe odpověď správná? verdict "correct" dej jen tehdy, když je odpověď v tomto kontextu gramaticky správná, znamená totéž a splňuje i to, co úkol procvičuje (požadovaný tvar, čas nebo pád). Vysvětli chyby.', AI_SCHEMA);
   }
   function aiText(it, text) {
     return claude(AI_SYSTEM, 'Zadání: ' + it.prompt + (it.tr ? ' (' + it.tr + ')' : '') + '\nText studenta:\n' + text +
@@ -1402,7 +1476,7 @@ details textarea { font-size: 16px; }
       return h('li', {}, h('s', { text: e.wrong }), ' → ', h('b', { text: e.right }), ': ' + e.explanation);
     })));
     if (r.summary) box.append(h('p', { class: 'txt', text: r.summary }));
-    if (ctx && r.verdict === 'correct' && ctx.it.kind === 'sentence' && ctx.given) {
+    if (ctx && r.verdict === 'correct' && ctx.given) {
       box.append(h('div', { class: 'actions' }, h('button', { class: 'btn ghost', type: 'button', text: 'Uznat jako správné', onclick: function () { acceptOwn(ctx); } })));
     }
     return box;
@@ -1434,7 +1508,7 @@ details textarea { font-size: 16px; }
       } }));
     }
     row.append(h('button', { class: 'btn ghost', type: 'button', text: 'Opravit (AI)', onclick: function (e) {
-      if (!aiCfg) { aiOut.replaceChildren(h('p', { class: 'tips', text: 'Opravu textu s vysvětlením chyb umí Claude – vlož API klíč v Nastavení → Oprava textů pomocí AI. Jinak si text zkopíruj na konci kola a nech si ho opravit.' })); return; }
+      if (!aiCfg) { aiOut.replaceChildren(h('p', { class: 'tips', text: 'Opravu textu s vysvětlením chyb umí Claude – vlož API klíč v Já → Nastavení → Oprava pomocí AI. Jinak si text zkopíruj na konci kola a nech si ho opravit.' })); return; }
       var b = e.currentTarget; b.disabled = true;
       aiOut.replaceChildren(h('p', { class: 'meta', text: 'Claude čte tvůj text…' }));
       aiText(it, text).then(function (r) {
@@ -1698,7 +1772,8 @@ details textarea { font-size: 16px; }
     // srs[id] = [box, dueDay, time]: spaced repetition schedule of each item (newest time wins on merge).
     // words[key] = my vocabulary { w, cs, p, g, pl, a: added, d: deleted, s: [box, dueDay, time] }.
     // alt[id] = German answers the learner marked as also correct.  dev[*].sk = per-skill [ok, bad].
-    return { v: 1, updated: 0, reset: 0, seen: {}, wrong: {}, fixed: {}, tagList: [], days: {}, done: {}, log: [], recent: [], dev: {}, srs: {}, words: {}, alt: {} };
+    // cefr[skill] = best CEFR level reached (1 = A1 …); an estimate never drops once a level is reached.
+    return { v: 1, updated: 0, reset: 0, seen: {}, wrong: {}, fixed: {}, tagList: [], days: {}, done: {}, log: [], recent: [], dev: {}, srs: {}, words: {}, alt: {}, cefr: {} };
   }
   var DEVICE = (function () {
     var id = null;
@@ -1747,7 +1822,7 @@ details textarea { font-size: 16px; }
     return isObj(o) && o.v === 1 && isObj(o.seen) && isObj(o.wrong) && Array.isArray(o.tagList) &&
       isObj(o.days) && isObj(o.done) && Array.isArray(o.log) && Array.isArray(o.recent) &&
       (o.fixed === undefined || isObj(o.fixed)) && (o.srs === undefined || isObj(o.srs)) &&
-      (o.words === undefined || isObj(o.words)) && (o.alt === undefined || isObj(o.alt));
+      (o.words === undefined || isObj(o.words)) && (o.alt === undefined || isObj(o.alt)) && (o.cefr === undefined || isObj(o.cefr));
   }
   // Accepts an export file ({ app, prog }) or a bare progress object; returns null if invalid.
   function progFrom(o) {
@@ -1818,6 +1893,7 @@ details textarea { font-size: 16px; }
         var x = p.srs[id], cur = m.srs[id];
         if (Array.isArray(x) && (!cur || num(x[2]) > num(cur[2]))) m.srs[id] = x.slice(0, 3);
       });
+      Object.keys(p.cefr || {}).forEach(function (k) { m.cefr[k] = Math.max(num(m.cefr[k]), num(p.cefr[k])); });
       Object.keys(p.alt || {}).forEach(function (id) {
         var cur = m.alt[id] || (m.alt[id] = []);
         (p.alt[id] || []).forEach(function (v) { if (cur.indexOf(v) < 0) cur.push(v); });
@@ -2347,7 +2423,8 @@ details textarea { font-size: 16px; }
       var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
       if (prog.days[dayKey(d)] && prog.days[dayKey(d)].n > 0) active += 1;
     }
-    return { n: n, pct: n ? Math.round(100 * ok / n) : 0, active: active };
+    var days = Object.keys(prog.days).filter(function (k) { return prog.days[k].n > 0; }).length;
+    return { n: n, ok: ok, pct: n ? Math.round(100 * ok / n) : 0, active: active, days: days };
   }
 
   function tbl(head, rows) {
@@ -2516,6 +2593,7 @@ details textarea { font-size: 16px; }
       c.pool += 1;
       if (prog.seen[id] || (prog.srs[id] && prog.srs[id][2] > 1)) { c.att += 1; if (!prog.wrong[id]) c.good += 1; }
     });
+    var grew = false;
     Object.keys(out).forEach(function (sk) {
       var o = out[sk], passed = -1, failing = false;
       CEFR.forEach(function (L, i) {
@@ -2530,6 +2608,11 @@ details textarea { font-size: 16px; }
         if (!failing && c.passed) passed = i;
         if (c.failing) failing = true;
       });
+      // a level once reached stays reached (a few new mistakes don't take it away)
+      var kept = num(prog.cefr && prog.cefr[sk]) - 1;
+      if (passed > kept) { prog.cefr = prog.cefr || {}; prog.cefr[sk] = passed + 1; grew = true; } else passed = kept;
+      o.reached = passed >= 0 ? CEFR[passed] : '';
+      o.next = CEFR.slice(passed + 1).filter(function (L) { return o[L]; })[0] || '';
       var label = '', rank = 0;
       if (passed >= 0) {
         var nx = CEFR.slice(passed + 1).filter(function (L) { return o[L]; })[0];
@@ -2545,55 +2628,77 @@ details textarea { font-size: 16px; }
       }
       o.label = label; o.rank = rank;
     });
+    if (grew) touch();
     return out;
   }
   function cefr() {
     var est = cefrBySkill(), ranks = Object.keys(est).map(function (k) { return est[k].rank; }).filter(Boolean).sort(function (a, b) { return a - b; });
     var daysDone = 0;
     BANK.plan.forEach(function (d, i) { if (dayDone(i)) daysDone += 1; });
-    if (!ranks.length) return { label: '–', days: daysDone };
-    var m = ranks[Math.floor(ranks.length / 2)];
-    var base = CEFR[Math.floor(m) - 1] || '';
-    return { label: m % 1 ? (Math.floor(m) ? base + '+' : CEFR[0] + '−') : base, days: daysDone };
+    if (!ranks.length) return { reached: '', next: '', days: daysDone };
+    var m = Math.floor(ranks[Math.floor(ranks.length / 2)]);
+    return { reached: CEFR[m - 1] || '', next: CEFR[m] && CEFR[m] !== 'B2' ? CEFR[m] : '', days: daysDone };
   }
 
+  // Character sheet: what you have achieved and the next small goal – no percentages that can fall.
   function sheetView() {
     var stats = skillStats();
     var total = stats.reduce(function (a, x) { return a + x.xp; }, 0);
     var lv = levelOf(total, 6);
     var c = cefr(), st = statsOf();
     var masteredAll = Object.keys(prog.srs).filter(function (id) { return prog.srs[id][0] >= 3; }).length;
+    var lvl = c.reached
+      ? h('div', { class: 'goal-hero' }, h('span', { class: 'eyebrow', text: 'Tvoje němčina' }), h('b', { text: c.reached + ' ✓' }),
+        h('span', { class: 'sub', text: c.next ? 'Teď míříš k ' + c.next + '. Každá lekce tě posouvá.' : 'Zvládáš všechno, co kurz nabízí. Klobouk dolů!' }))
+      : h('div', { class: 'goal-hero' }, h('span', { class: 'eyebrow', text: 'Tvoje němčina' }), h('b', { text: c.next ? 'Na cestě k ' + c.next : 'Začínáme' }),
+        h('span', { class: 'sub', text: c.next ? 'Odhad se zpřesní s každou lekcí.' : 'Odhad úrovně se ukáže po prvních lekcích.' }));
     var hero = h('section', { class: 'card' },
       h('div', { class: 'hero' }, h('div', { class: 'avatar', 'aria-hidden': 'true', text: String(lv.n) }),
         h('div', {}, h('h1', { class: 'title', text: 'Karta postavy' }),
           h('p', { class: 'lvl', text: 'Úroveň ' + lv.n + ' · ' + lv.title + ' · ' + total + ' XP' }))),
-      h('div', { class: 'wbar', title: lv.toNext + ' XP do další úrovně' }, h('span', { style: 'width:' + lv.pct + '%' })),
-      h('p', { class: 'meta', text: lv.toNext ? 'Do úrovně ' + (lv.n + 1) + ' chybí ' + lv.toNext + ' XP.' : 'Nejvyšší úroveň.' }),
-      h('div', { class: 'stats three' },
-        h('div', { class: 'stat' }, h('b', { text: c.label }), h('span', { text: 'odhad úrovně' })),
-        h('div', { class: 'stat' }, h('b', { text: String(streak()) }), h('span', { text: 'dní v řadě' })),
+      h('div', { class: 'wbar', title: lv.pct + ' % cesty k další úrovni' }, h('span', { style: 'width:' + lv.pct + '%' })),
+      h('p', { class: 'meta', text: lv.toNext ? 'Další úroveň za ' + lv.toNext + ' XP. Body dostáváš za každou odpověď – i za chybnou, snaha se počítá.' : 'Nejvyšší úroveň – klobouk dolů!' }),
+      lvl,
+      h('div', { class: 'stats two' },
+        h('div', { class: 'stat' }, h('b', { text: String(st.days) }), h('span', { text: dny(st.days) + ' s němčinou' })),
+        h('div', { class: 'stat' }, h('b', { text: String(st.ok) }), h('span', { text: 'správných odpovědí' })),
         h('div', { class: 'stat' }, h('b', { text: String(masteredAll) }), h('span', { text: 'zvládnutých úkolů' })),
-        h('div', { class: 'stat' }, h('b', { text: String(myWordList().length) }), h('span', { text: 'mých slovíček' })),
-        h('div', { class: 'stat' }, h('b', { text: st.n ? st.pct + ' %' : '–' }), h('span', { text: 'úspěšnost' }))),
-      h('details', {}, h('summary', { text: 'Jak se počítá XP a úroveň' }), h('p', { class: 'sub', style: 'margin-top:8px', text: 'Odhad úrovně = medián dovedností. XP: 10 za správnou odpověď, 3 za snahu i při chybě, 15 za každý zvládnutý úkol (3× po sobě správně v opakování). Úroveň A1–B2 u každé dovednosti: úroveň je splněná, když máš z jejích úkolů vyzkoušeno aspoň 12 a 70 % z nich teď umíš (nižší úroveň, kterou jsi procvičil, musí být splněná) (procenta ukazují, jak blízko jsi); „+“ = další úroveň je rozpracovaná, „−“ = na cestě k první úrovni. Kurz zatím obsahuje látku do B1, takže B2 se zatím odhadnout nedá. Splněno ' + c.days + ' / ' + BANK.plan.length + ' dní kurzu.' })));
-    var list = h('ul', { class: 'skills' }, stats.map(function (x) {
-      var tried = x.ok + x.bad;
-      var acc = tried ? Math.round(100 * x.ok / tried) : null;
-      var sub = tried ? 'úspěšnost ' + acc + ' % · zvládnuto ' + x.mastered + ' z ' + x.pool + (x.weak ? ' · slabé místo: ' + x.weak.t : '') : 'zatím nezačato · ' + x.pool + ' úkolů čeká';
-      return h('li', { class: 'skill' + (tried ? '' : ' locked') },
+        h('div', { class: 'stat' }, h('b', { text: String(myWordList().length) }), h('span', { text: 'mých slovíček' }))),
+      h('details', {}, h('summary', { text: 'Jak se to počítá' }), h('p', { class: 'sub', style: 'margin-top:8px', text:
+        'XP: 10 za správnou odpověď, 3 za každou snahu (i chybnou) a 15 za každý zvládnutý úkol (3× po sobě správně v opakování). ' +
+        'Úroveň A1–B1 u dovednosti je splněná, když z jejích úkolů vyzkoušíš aspoň 12 a většinu (70 %) z nich umíš. Splněná úroveň už ti zůstane, ' +
+        'i když se později spleteš – chyby patří k učení a vrátí se ti v opakování. Celkový odhad je prostřední hodnota ze všech dovedností. ' +
+        'Kurz obsahuje látku do B1. Hotovo ' + c.days + ' z ' + BANK.plan.length + ' dní kurzu.' })));
+
+    function goalText(x) {
+      var o = x.cefr, L = o.next, g = L && o[L];
+      if (!L) return o.reached ? 'Všechno, co kurz k téhle dovednosti má, máš zvládnuté.' : '';
+      if (!g.att) return 'Další cíl: ' + L;
+      if (g.att < g.need) return 'Na cestě k ' + L + ' · ' + g.att + ' z ' + g.need + ' úkolů za tebou';
+      var fix = Math.max(1, Math.ceil(0.7 * g.att) - g.good);
+      return 'Na cestě k ' + L + ' · stačí opravit ' + fix + ' ' + plural(fix) + ' (Procvičit → Moje chyby)';
+    }
+    // started = answered something in it (counters) or tried any of its tasks
+    function begun(x) { return x.ok + x.bad > 0 || !!x.cefr.reached || CEFR.some(function (L) { return x.cefr[L] && x.cefr[L].att > 0; }); }
+    function skillLi(x) {
+      if (!begun(x)) return h('li', { class: 'skill locked' }, h('div', { class: 'top' }, h('span', { class: 'ic', 'aria-hidden': 'true', text: x.s.icon }), h('span', { class: 'nm', text: x.s.name })));
+      var goal = goalText(x);
+      return h('li', { class: 'skill' },
         h('div', { class: 'top' }, h('span', { class: 'ic', 'aria-hidden': 'true', text: x.s.icon }), h('span', { class: 'nm', text: x.s.name }),
-          x.cefr.label ? h('span', { class: 'cefr', title: 'Odhad úrovně SERR', text: x.cefr.label }) : null,
+          x.cefr.reached ? h('span', { class: 'cefr', title: 'Dosažená úroveň (SERR)', text: x.cefr.reached + ' ✓' }) : null,
           h('span', { class: 'lv', text: 'Úr. ' + x.lv.n }),
-          tried && x.s.id !== 'psani' ? h('button', { class: 'mini', type: 'button', text: 'Trénovat', onclick: function () { startSession(x.s.id === 'slovicka' && myWordList().length ? '__words' : '__skill:' + x.s.id, 12, null); } }) : null),
+          x.s.id !== 'psani' ? h('button', { class: 'mini', type: 'button', text: 'Trénovat', onclick: function () { startSession(x.s.id === 'slovicka' && myWordList().length ? '__words' : '__skill:' + x.s.id, 12, null); } }) : null),
         h('div', { class: 'bar', role: 'progressbar', 'aria-label': x.s.name, 'aria-valuenow': String(x.lv.pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, h('span', { style: 'width:' + x.lv.pct + '%' })),
-        h('p', { class: 'sub2', text: x.lv.title + ' · ' + x.xp + ' XP · ' + sub }),
-        h('p', { class: 'sub2 cefr-line' }, CEFR.map(function (L) {
-          var c = x.cefr[L];
-          var t = !c ? L + ' –' : c.passed ? L + ' ✓' : c.att ? L + ' ' + c.pct + ' %' : L + ' 0 %';
-          return h('span', { class: c && c.passed ? 'ok' : '', title: !c ? 'Pro tuhle úroveň zatím v kurzu není látka' : !c.att ? 'Zatím nezkoušeno (' + c.pool + ' úkolů)' : c.att + ' z ' + c.pool + ' úkolů vyzkoušeno, ' + Math.floor(100 * c.acc) + ' % z nich teď umíš', text: t });
-        })));
-    }));
-    return h('div', { style: 'display:grid;gap:14px' }, hero, h('section', { class: 'card' }, h('h2', { text: 'Dovednosti' }), list));
+        h('p', { class: 'sub2', text: x.lv.title + ' · ' + x.xp + ' XP · ' + x.ok + ' správných odpovědí' + (x.mastered ? ' · zvládnuto ' + x.mastered + ' ' + plural(x.mastered) : '') }),
+        goal ? h('p', { class: 'sub2 goal', text: goal }) : null,
+        x.weak ? h('p', { class: 'sub2', text: 'Tip na procvičení: ' + x.weak.t }) : null);
+    }
+    var started = stats.filter(begun), later = stats.filter(function (x) { return !begun(x); });
+    var skillsCard = h('section', { class: 'card' }, h('h2', { text: 'Dovednosti' }),
+      started.length ? h('ul', { class: 'skills' }, started.map(skillLi)) : h('p', { class: 'sub', text: 'Dovednosti se tu objeví, jakmile začneš cvičit.' }));
+    if (later.length) skillsCard.append(h('details', { class: 'grp' }, h('summary', { text: 'Ještě tě čeká (' + later.length + ')' }),
+      h('p', { class: 'sub', text: 'Tyhle dovednosti přijdou na řadu v dalších lekcích.' }), h('ul', { class: 'skills' }, later.map(skillLi))));
+    return h('div', { style: 'display:grid;gap:14px' }, hero, skillsCard);
   }
 
   /* ---------- tab views ---------- */
@@ -2660,11 +2765,11 @@ details textarea { font-size: 16px; }
           onclick: function () { startSession('__due', 20, null); } })));
     } else rev.append(h('p', { class: 'meta', text: '✓ Na dnešek nic – zítra zase.' }));
     wrap.append(rev);
-    var st = statsOf(), sk = streak();
+    var st = statsOf();
     wrap.append(h('section', { class: 'card' }, h('div', { class: 'stats three' },
       h('div', { class: 'stat' }, h('b', { text: String(st.n) }), h('span', { text: 'splněných úkolů' })),
-      h('div', { class: 'stat' }, h('b', { text: st.n ? st.pct + ' %' : '–' }), h('span', { text: 'úspěšnost' })),
-      h('div', { class: 'stat' }, h('b', { text: String(sk) }), h('span', { text: dny(sk) + ' v řadě' })))));
+      h('div', { class: 'stat' }, h('b', { text: String(st.ok) }), h('span', { text: 'správných odpovědí' })),
+      h('div', { class: 'stat' }, h('b', { text: String(st.days) }), h('span', { text: dny(st.days) + ' s němčinou' })))));
     wrap.append(h('p', { class: 'sub', style: 'text-align:center', text: 'Tip: na německé slovo v cvičení klepni – uvidíš překlad.' }));
     return wrap;
   }
@@ -2874,7 +2979,7 @@ details textarea { font-size: 16px; }
         h('ol', {}, e.gl.map(function (g) { return h('li', {}, deText(g[1]), g[2] ? h('span', { class: 'note', text: ' (' + g[2] + ')' }) : null); }))));
       var aiOut = h('div');
       box.append(h('div', { class: 'actions' }, h('button', { class: 'btn ghost', type: 'button', text: 'Vysvětlit česky (AI)', onclick: function (ev) {
-        if (!aiCfg) { aiOut.replaceChildren(h('p', { class: 'tips', text: 'Český výklad od Claude: vlož API klíč v Nastavení → Oprava textů pomocí AI.' })); return; }
+        if (!aiCfg) { aiOut.replaceChildren(h('p', { class: 'tips', text: 'Český výklad od Claude: vlož API klíč v Já → Nastavení → Oprava pomocí AI.' })); return; }
         var b = ev.currentTarget; b.disabled = true; aiOut.replaceChildren(h('p', { class: 'meta', text: 'Ptám se Claude…' }));
         claude('Jsi slovník němčiny pro Čecha (A2–B1). Odpovídej česky, stručně.', 'Německé slovo: ' + headword(e) + ' (' + gramLine(e) + '). Významy z Wiktionary: ' +
           (e.gl || []).map(function (g) { return g[0] + ') ' + g[1]; }).join(' ') + (en.length ? ' Anglicky: ' + en.join(', ') : '') +
@@ -3031,12 +3136,26 @@ details textarea { font-size: 16px; }
   }
 
   function aiBlock() {
-    var box = h('div', { style: 'display:grid;gap:8px' }, h('h2', { text: 'Oprava textů pomocí AI (nepovinné)' }));
+    var box = h('div', { style: 'display:grid;gap:8px' }, h('h2', { text: 'Oprava pomocí AI (nepovinné)' }));
     if (aiCfg) {
-      box.append(h('p', { class: 'sub', text: 'Zapnuto. U chybných vět a u psaní můžeš klepnout na „Vysvětlit (AI)“ / „Opravit (AI)“. Používá tvůj klíč a tvůj kredit (asi 1–3 Kč za opravu textu).' }),
-        h('div', { class: 'actions' }, h('button', { class: 'btn ghost', type: 'button', text: 'Odebrat klíč', onclick: function () {
-          aiCfg = null; try { localStorage.removeItem(AI_KEY); } catch (e) { /* ignore */ } render();
-        } })));
+      var auto = aiCfg.auto !== false;
+      var testOut = h('p', { class: 'sub', id: 'ai-test', 'aria-live': 'polite' });
+      box.append(h('p', { class: 'sub', text: 'Zapnuto. U chybných odpovědí a u psaní můžeš klepnout na „Vysvětlit (AI)“ / „Opravit (AI)“. Používá tvůj klíč a tvůj kredit (ověření jedné odpovědi stojí zlomek koruny, oprava textu asi 1–3 Kč).' }),
+        h('div', { class: 'row', style: 'cursor:default' },
+          h('span', { class: 'grow' }, 'Ověřit chybnou odpověď automaticky', h('small', { text: auto ? 'Když aplikace označí odpověď za chybnou, zeptá se Claude, jestli není taky správně – a pokud ano, uzná ji.' : 'Vypnuto – Claude se ptáš jen tlačítkem „Vysvětlit (AI)“.' })),
+          h('button', { class: 'mini', type: 'button', 'aria-pressed': auto ? 'true' : 'false', text: auto ? 'Zapnuto' : 'Vypnuto', onclick: function () {
+            aiCfg.auto = !auto; try { localStorage.setItem(AI_KEY, JSON.stringify(aiCfg)); } catch (e) { /* ignore */ } render();
+          } })),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn ghost', type: 'button', text: 'Vyzkoušet klíč', onclick: function (e) {
+            var b = e.currentTarget; b.disabled = true; testOut.className = 'sub'; testOut.textContent = 'Zkouším spojení s Claude…';
+            claude('Odpovídej stručně.', 'Napiš německy „funguje to“.', { type: 'object', additionalProperties: false, required: ['text'], properties: { text: { type: 'string' } } })
+              .then(function (r) { testOut.textContent = '✓ Funguje. Claude odpověděl: ' + r.text; }, function (err) { testOut.className = 'err'; testOut.textContent = aiErr(err); })
+              .then(function () { b.disabled = false; });
+          } }),
+          h('button', { class: 'btn ghost', type: 'button', text: 'Odebrat klíč', onclick: function () {
+            aiCfg = null; try { localStorage.removeItem(AI_KEY); } catch (e) { /* ignore */ } render();
+          } })), testOut);
       return box;
     }
     var inp = h('input', { class: 'ta', type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: 'sk-ant-…', 'aria-label': 'Claude API klíč', style: 'min-height:0' });
@@ -3044,7 +3163,7 @@ details textarea { font-size: 16px; }
       h('a', { href: 'https://console.anthropic.com/settings/keys', target: '_blank', rel: 'noopener', text: 'console.anthropic.com' }),
       '. Klíč zůstává jen v tomhle prohlížeči a nesynchronizuje se.'), inp,
       h('div', { class: 'actions' }, h('button', { class: 'btn ghost', type: 'button', text: 'Uložit klíč', onclick: function () {
-        var k = inp.value.trim(); if (!k) { inp.focus(); return; }
+        var k = inp.value.replace(/\s+/g, ''); if (!k) { inp.focus(); return; }
         aiCfg = { key: k }; try { localStorage.setItem(AI_KEY, JSON.stringify(aiCfg)); } catch (e) { /* ignore */ } render();
       } })));
     return box;
