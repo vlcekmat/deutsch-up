@@ -1364,7 +1364,7 @@ details textarea { font-size: 16px; }
       aiSentence(it, ctx.given).then(function (r) {
         // Claude says the answer is right too: count it as right, as if the learner had tapped the button
         if (auto && r.verdict === 'correct' && ctx.given && ctx.card.isConnected && ex && ex.items[ctx.idx] === it) {
-          acceptOwn(ctx, 'Claude potvrdil, že tvoje odpověď je taky správně' + (r.summary ? ': ' + r.summary : '.'));
+          acceptOwn(ctx, 'Claude potvrdil, že tvoje odpověď je taky správně' + (aiStr(r.summary) ? ': ' + aiStr(r.summary) : '.'));
           return;
         }
         aiOut.replaceChildren(aiResultEl(r, ctx));
@@ -1444,7 +1444,8 @@ details textarea { font-size: 16px; }
   var AI_SYSTEM = 'Jsi trpělivý učitel němčiny pro Čecha na úrovni A2–B1. Opravuješ jeho německé věty a texty. ' +
     'Vysvětluj česky, krátce a konkrétně: u každé chyby napiš, co je špatně, správný tvar a pravidlo (pád, koncovka, slovosled, vazba, čas …). ' +
     'Pády čísluj česky (1. pád = Nominativ, 2. = Genitiv, 3. = Dativ, 4. = Akkusativ). Pokud je věta gramaticky správná a znamená totéž, i když se liší od vzoru, řekni to. ' +
-    'Neopravuj čárky a velká písmena jako hlavní chyby, jen je zmiň v poznámce.';
+    'Neopravuj čárky a velká písmena jako hlavní chyby, jen je zmiň v poznámce. ' +
+    'Když není co opravit, nech corrected prázdné. Když slovo chybí, nech wrong prázdné; když je slovo navíc, nech right prázdné. Nikdy nepiš „null“.';
   var AI_SCHEMA = {
     type: 'object', additionalProperties: false, required: ['verdict', 'corrected', 'errors', 'summary'],
     properties: {
@@ -1469,13 +1470,24 @@ details textarea { font-size: 16px; }
     return claude(AI_SYSTEM, 'Zadání: ' + it.prompt + (it.tr ? ' (' + it.tr + ')' : '') + '\nText studenta:\n' + text +
       '\nOprav text, vypiš chyby (max. 12 nejdůležitějších) a v summary zhodnoť, jestli splnil zadání, plus 1–2 rady.', AI_SCHEMA);
   }
+  // Claude sometimes writes "null" (or "none", "-") into a field that has nothing to say: treat that as empty
+  function aiStr(x) {
+    var t = x === null || x === undefined ? '' : String(x).trim();
+    return /^(null|none|nil|undefined|n\/a|[-–—]+)$/i.test(t) ? '' : t;
+  }
   function aiResultEl(r, ctx) {
     var box = h('div', { class: 'ai' }, h('h4', { text: r.verdict === 'correct' ? 'Claude: správně ✓' : r.verdict === 'minor' ? 'Claude: skoro správně' : 'Claude: oprava' }));
-    if (r.corrected) box.append(h('p', {}, h('span', { class: 'lbl', text: 'Opraveno' }), h('b', { text: r.corrected })));
-    if (r.errors && r.errors.length) box.append(h('ul', { class: 'diag' }, r.errors.map(function (e) {
-      return h('li', {}, h('s', { text: e.wrong }), ' → ', h('b', { text: e.right }), ': ' + e.explanation);
+    var corr = aiStr(r.corrected), sum = aiStr(r.summary);
+    if (corr && !(r.verdict === 'correct' && ctx && ctx.given && norm(corr) === norm(ctx.given))) box.append(h('p', {}, h('span', { class: 'lbl', text: 'Opraveno' }), h('b', { text: corr })));
+    var errs = (r.errors || []).map(function (e) { return { w: aiStr(e && e.wrong), r: aiStr(e && e.right), x: aiStr(e && e.explanation) }; })
+      .filter(function (e) { return e.w || e.r || e.x; });
+    if (errs.length) box.append(h('ul', { class: 'diag' }, errs.map(function (e) {
+      var what = e.w && e.r ? [h('s', { text: e.w }), ' → ', h('b', { text: e.r })]
+        : e.r ? ['chybí: ', h('b', { text: e.r })]
+        : e.w ? [h('s', { text: e.w }), ' – navíc'] : [];
+      return h('li', {}, what, e.x ? (what.length ? ': ' : '') + e.x : null);
     })));
-    if (r.summary) box.append(h('p', { class: 'txt', text: r.summary }));
+    if (sum) box.append(h('p', { class: 'txt', text: sum }));
     if (ctx && r.verdict === 'correct' && ctx.given) {
       box.append(h('div', { class: 'actions' }, h('button', { class: 'btn ghost', type: 'button', text: 'Uznat jako správné', onclick: function () { acceptOwn(ctx); } })));
     }
@@ -2987,9 +2999,11 @@ details textarea { font-size: 16px; }
           { type: 'object', additionalProperties: false, required: ['cz', 'note', 'examples'], properties: { cz: { type: 'string' }, note: { type: 'string' },
             examples: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['de', 'cz'], properties: { de: { type: 'string' }, cz: { type: 'string' } } } } } })
           .then(function (r) {
-            e.cs = [['', r.cz]];
-            aiOut.replaceChildren(h('div', { class: 'ai' }, h('p', { class: 'cs', text: r.cz }), h('p', { class: 'txt', text: r.note }),
-              h('ul', { class: 'exs' }, (r.examples || []).map(function (x) { return h('li', {}, h('span', { class: 'de', text: x.de }), h('span', { class: 'cz', text: ' – ' + x.cz })); }))));
+            if (aiStr(r.cz)) e.cs = [['', aiStr(r.cz)]];
+            aiOut.replaceChildren(h('div', { class: 'ai' }, aiStr(r.cz) ? h('p', { class: 'cs', text: aiStr(r.cz) }) : null, aiStr(r.note) ? h('p', { class: 'txt', text: aiStr(r.note) }) : null,
+              h('ul', { class: 'exs' }, (r.examples || []).filter(function (x) { return x && aiStr(x.de); }).map(function (x) {
+                return h('li', {}, h('span', { class: 'de', text: aiStr(x.de) }), aiStr(x.cz) ? h('span', { class: 'cz', text: ' – ' + aiStr(x.cz) }) : null);
+              }))));
           }, function (err) { b.disabled = false; aiOut.replaceChildren(h('p', { class: 'err', text: aiErr(err) })); });
       } })), aiOut);
     }

@@ -135,3 +135,18 @@ test('AI: "Vyzkoušet klíč" in settings reports whether the key works', async 
   await page.getByRole('button', { name: 'Vyzkoušet klíč' }).click();
   await expect(page.locator('#ai-test')).toContainText('✓ Funguje. Claude odpověděl: Es funktioniert.');
 });
+
+test('AI: "null" in the answer from Claude is never shown (missing / extra words read naturally)', async ({ page }) => {
+  await withAi(page, { key: 'sk-ant-test', auto: false }, () => claudeReply({ verdict: 'wrong', corrected: 'null',
+    errors: [{ wrong: 'null', right: 'ist', explanation: 'Chybí sloveso.' }, { wrong: 'sehr', right: 'null', explanation: 'null' }, { wrong: 'null', right: 'null', explanation: 'null' }], summary: 'null' }));
+  await loadCustom(page, [{ id: 's1', kind: 'sentence', cz: 'Je mi zima.', answer: ['Mir ist kalt.'], tag: 'x' }]);
+  const card = page.locator('#stage .card');
+  await card.locator('textarea').fill('Mir sehr kalt.');
+  await card.getByRole('button', { name: 'Zkontrolovat' }).click();
+  await card.getByRole('button', { name: 'Vysvětlit (AI)' }).click();
+  const ai = card.locator('.ai');
+  await expect(ai).toContainText('chybí: ist: Chybí sloveso.');
+  await expect(ai).toContainText('sehr – navíc');
+  await expect(ai).not.toContainText('null');
+  await expect(ai.locator('li')).toHaveCount(2);
+});
