@@ -1,6 +1,6 @@
 // Two "devices" (separate browser contexts) syncing through a mocked GitHub Gist API.
 const { test, expect } = require('@playwright/test');
-const { answerCurrent, finishExercise, statDone, openSettings } = require('./helpers');
+const { answerCurrent, finishExercise, statDone, openSettings, goTab } = require('./helpers');
 
 test.skip(!!process.env.LIVE_URL, 'local-only suite');
 
@@ -47,6 +47,7 @@ async function connect(page, token) {
 }
 
 async function doItems(page, k) {
+  await goTab(page, 'today');
   await page.getByRole('button', { name: /^Začít den 1|^Pokračovat/ }).click();
   for (let i = 0; i < k; i++) {
     await answerCurrent(page);
@@ -85,6 +86,7 @@ test('progress syncs between two devices via a secret gist', async ({ browser })
   await expect.poll(() => statDone(a)).toBe(3);
 
   // finishing a block on A pushes automatically; B sees it after reopening
+  await goTab(a, 'today');
   await a.getByRole('button', { name: /^Pokračovat|^Začít den 1/ }).click();
   await finishExercise(a);
   await expect(a.locator('#save')).toContainText('synchronizuje');

@@ -74,13 +74,22 @@ async function finishExercise(page, opts) {
   throw new Error('exercise never ended');
 }
 
+// Switches to a main tab (today | course | practice | dict | me) via the bottom bar.
+async function goTab(page, tab) {
+  await page.locator(`#tabbar [data-tab="${tab}"]`).click();
+}
+
+// Number of answered tasks, as shown on the Today tab.
 async function statDone(page) {
+  if (await page.locator('#tabbar').isVisible()) await goTab(page, 'today');
   return Number(await page.locator('.stats .stat b').first().textContent());
 }
 
 async function openSettings(page) {
-  const d = page.locator('details#settings');
-  if (!(await d.evaluate((el) => el.open))) await d.locator('summary').click();
+  if (await page.locator('#settings').count()) return;
+  await goTab(page, 'me');
+  await page.getByRole('button', { name: /^Nastavení/ }).click();
+  await expect(page.locator('#settings')).toBeVisible();
 }
 
-module.exports = { waitForSW, answerCurrent, finishExercise, statDone, openSettings };
+module.exports = { waitForSW, answerCurrent, finishExercise, statDone, openSettings, goTab };

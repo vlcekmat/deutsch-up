@@ -176,7 +176,7 @@ input.bad { color: var(--bad); border-bottom-color: var(--bad); background: var(
 .cw { white-space: nowrap; }
 .cw .pre { font-weight: 600; }
 input.cg { font: 500 19px var(--body); padding: 0 4px; }
-.fix { font-size: 15px; color: var(--ok); font-weight: 600; margin-left: 4px; }
+.fix { font-size: 15px; color: var(--ok); font-weight: 600; margin-left: 4px; white-space: nowrap; }
 
 .opts { display: grid; gap: 10px; }
 .opt {
@@ -425,18 +425,120 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
 .cefr { font: 700 13px var(--body); padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--mark) 30%, transparent); border: 1px solid var(--mark); }
 .cefr-line { display: flex; gap: 12px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .cefr-line .ok { color: var(--ok); font-weight: 600; }
+
+/* ---------- phone app shell: tab bar, top bar, views ---------- */
+html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+body { overflow-x: clip; overflow-wrap: break-word; }
+/* grid children may not grow wider than the screen (long words, tables, chip rows) */
+.app, .card, .view, .theory, .sheet { grid-template-columns: minmax(0, 1fr); }
+.view { display: grid; gap: 14px; }
+.app { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+body.has-tabs .app { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+button { -webkit-user-select: none; user-select: none; }
+
+.bar { display: grid; gap: 10px; }
+.bar.sub {
+  position: sticky; top: 0; z-index: 30; background: var(--bg);
+  margin: calc(-16px - env(safe-area-inset-top, 0px)) calc(-16px - env(safe-area-inset-right, 0px)) 0 calc(-16px - env(safe-area-inset-left, 0px));
+  padding: calc(8px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) 10px calc(12px + env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--line);
+}
+.top { min-height: 44px; }
+.htitle { flex: 1; min-width: 0; font: 600 16px/1.2 var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.hbtn {
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink); padding: 0;
+}
+.hbtn svg, .tb svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hbtn:focus-visible, .tb:focus-visible, .wk-head:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.hspace { flex: none; width: 44px; }
+.pill { font: 600 13px var(--body); color: var(--ink); background: color-mix(in srgb, var(--mark) 28%, transparent); border-radius: 999px; padding: 4px 12px; white-space: nowrap; }
+
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  background: color-mix(in srgb, var(--surface) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-top: 1px solid var(--line);
+  padding: 6px calc(6px + env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) calc(6px + env(safe-area-inset-left, 0px));
+}
+.tabs-in { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 560px; margin: 0 auto; }
+.tb {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 54px; padding: 4px 0 2px;
+  font: 600 11.5px/1.1 var(--body); color: var(--muted); background: none; border: 0; border-radius: 14px; cursor: pointer;
+}
+.tb .ic { display: grid; place-items: center; width: 56px; max-width: 100%; height: 30px; border-radius: 999px; }
+.tb[aria-current="page"] { color: var(--ink); }
+.tb[aria-current="page"] .ic { background: color-mix(in srgb, var(--mark) 36%, transparent); }
+
+.vhead { display: grid; gap: 2px; padding: 4px 2px 0; }
+.eyebrow { margin: 0; font: 600 13px var(--body); color: var(--muted); letter-spacing: .01em; }
+.big, .card h2.big { margin: 0; color: var(--ink); font: 700 clamp(24px, 7vw, 30px)/1.15 var(--display); letter-spacing: -0.01em; text-wrap: balance; }
+.btn.xl { min-height: 56px; font-size: 17px; width: 100%; }
+.next { border-top: 4px solid var(--mark); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.steps li { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--muted); }
+.steps .dot { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font: 700 12px var(--body); }
+.steps li.done .dot { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.steps li.cur { color: var(--ink); font-weight: 600; }
+.steps li.cur .dot { border-color: var(--mark); background: color-mix(in srgb, var(--mark) 30%, transparent); }
+.resume { border-left: 4px solid var(--mark); }
+.stats.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.stats.three .stat span { display: block; }
+
+.row .grow { flex: 1; min-width: 0; }
+.badge {
+  flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  font: 700 16px var(--display); background: var(--bg); border: 1px solid var(--line); color: var(--ink);
+}
+.badge.sm { width: 32px; height: 32px; border-radius: 10px; font-size: 14px; }
+.badge.ok { background: var(--ok); border-color: var(--ok); color: var(--surface); }
+.badge.cur { background: var(--mark); border-color: var(--mark); color: #14202B; }
+.row.cur { border-color: var(--mark); }
+.week { padding: 0; gap: 0; overflow: hidden; }
+.wk-head {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+  background: none; border: 0; color: var(--ink); padding: 12px 14px; min-height: 66px; font: 400 15px var(--body);
+}
+.wk-head b { display: block; font: 600 17px/1.25 var(--display); }
+.wk-head small { display: block; color: var(--muted); font-size: 13px; line-height: 1.35; }
+.wk-head .cnt { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wk-head .chev { color: var(--muted); transition: transform .15s; }
+.wk-head[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.week .days { padding: 0 12px 12px; }
+.go.chev-go { font-size: 22px; line-height: 1; }
+
+/* tables fit a phone instead of scrolling sideways */
+.tbl { font-size: 14px; }
+.tbl th, .tbl td { padding: 6px 5px; }
+.tbl td:first-child { white-space: normal; }
+.cue { white-space: normal; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+@media (max-width: 380px) {
+  .app { padding-left: calc(12px + env(safe-area-inset-left, 0px)); padding-right: calc(12px + env(safe-area-inset-right, 0px)); }
+  .bar.sub { margin-left: calc(-12px - env(safe-area-inset-left, 0px)); margin-right: calc(-12px - env(safe-area-inset-right, 0px)); }
+  .card { padding: 16px; }
+  .tbl { font-size: 13px; }
+  .tbl th, .tbl td { padding: 5px 3px; }
+  .ctext { font-size: 17px; }
+  input.cg { font-size: 17px; }
+}
+details textarea { font-size: 16px; }
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="top">
-    <div class="brand">Deutsch Up<small>A2 → B1</small><small id="brandver"></small></div>
-    <div class="right"><div class="mode" id="mode" hidden></div><button class="back" id="dictbtn" type="button" aria-label="Slovník">Slovník</button><button class="back" id="back" type="button" hidden>‹ Přehled</button></div>
+  <header class="bar" id="bar">
+    <div class="top" id="top"></div>
+    <div class="progress" id="progress" hidden></div>
   </header>
-  <div class="progress" id="progress" hidden></div>
   <div class="banner" id="banner" hidden></div>
   <main id="stage"></main>
 </div>
+<nav class="tabbar" id="tabbar" aria-label="Hlavní nabídka" hidden><div class="tabs-in">
+  <button class="tb" type="button" data-tab="today"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6.5 8 6.5v8.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg></span>Dnes</button>
+  <button class="tb" type="button" data-tab="course"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7.5h6"/></svg></span>Kurz</button>
+  <button class="tb" type="button" data-tab="practice"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 13-5.1L19.5 9"/><path d="M19.5 4v5h-5"/><path d="M19.5 12a7.5 7.5 0 0 1-13 5.1L4.5 15"/><path d="M4.5 20v-5h5"/></svg></span>Procvičit</button>
+  <button class="tb" type="button" data-tab="dict"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.4-4.4"/></svg></span>Slovník</button>
+  <button class="tb" type="button" data-tab="me"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg></span>Já</button>
+</div></nav>
 <div class="ov" id="overlay" hidden role="dialog" aria-modal="true" aria-label="Slovník"></div>
 
 <script src="bank.js"></script>
@@ -450,8 +552,9 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
   var stage = document.getElementById('stage');
   var progressEl = document.getElementById('progress');
   var bannerEl = document.getElementById('banner');
-  var modeEl = document.getElementById('mode');
-  var backEl = document.getElementById('back');
+  var topEl = document.getElementById('top');
+  var barEl = document.getElementById('bar');
+  var tabbarEl = document.getElementById('tabbar');
 
   var ex = null, baseEx = null, retryMode = false;
   var phase = 'empty';     // empty | hub | intro | item | summary
@@ -462,7 +565,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
   var REQUEUE_BAD = 3, REQUEUE_OK = 6;
   var BANK = window.BANK || null;
   var setById = {}, itemIndex = {};
-  var session = null, hubDay = 0;
+  var session = null;
   var LS_KEY = 'de-prog-v1';
   var SYNC_KEY = 'de-sync-v1';
 
@@ -623,29 +726,105 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
 
   /* ---------- rendering ---------- */
 
+  /* ---------- navigation: tabs at the bottom, screens stacked on top of a tab ----------
+     tab = the main section; layers = screens opened from it ('day' | 'theory' | 'cheat' | 'settings' | 'run').
+     The phone's back button / gesture closes the top layer (one guard entry in the browser history). */
+  var TABS = ['today', 'course', 'practice', 'dict', 'me'];
+  var tab = 'today', layers = [], courseDay = 0, openWeek = null;
+  function topLayer() { return layers[layers.length - 1] || null; }
+  function guard() { try { if (!(history.state && history.state.du)) history.pushState({ du: 1 }, ''); } catch (e) { /* ignore */ } }
+  function openLayer(name, replace) {
+    if (replace && layers.length) layers[layers.length - 1] = name; else layers.push(name);
+    guard();
+  }
+  function scrollTop() { try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }
+  function popTo(depth) {
+    if (depth < 0 || depth >= layers.length) return 0;
+    var removed = layers.splice(depth);
+    if (removed.indexOf('run') >= 0) leaveRun();
+    return removed.length;
+  }
+  function uiBack() { popTo(layers.length - 1); render(); scrollTop(); }
+  function setTab(t) {
+    var same = t === tab && !layers.length;
+    tab = t; popTo(0);
+    if (ovEl && !ovEl.hidden) closeDict();
+    render();
+    if (!same) scrollTop(); else try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { scrollTop(); }
+  }
+  window.addEventListener('popstate', function () {
+    if (ovEl && !ovEl.hidden) { closeDict(); if (layers.length) guard(); return; }
+    if (!layers.length) return;
+    popTo(layers.length - 1);
+    if (layers.length) guard();
+    render(); scrollTop();
+  });
+
+  var IC = {
+    back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>',
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
+    search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.4-4.4"/></svg>'
+  };
+  function iconBtn(id, label, svg, onclick) {
+    var b = h('button', { class: 'hbtn', id: id, type: 'button', 'aria-label': label, title: label, onclick: onclick });
+    b.innerHTML = svg;
+    return b;
+  }
+  function dny(n) { return n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní'; }
+  function verShort() { return appVer ? 'v' + String(appVer.version).replace(/\.0$/, '') : ''; }
+  function renderHeader(L) {
+    barEl.classList.toggle('sub', !!L);
+    topEl.replaceChildren();
+    if (!L) {
+      topEl.append(h('div', { class: 'brand' }, 'Deutsch Up', h('small', { text: 'A2 → B1' }), h('small', { id: 'brandver', text: verShort() })));
+      var s = BANK ? streak() : 0;
+      if (s) topEl.append(h('span', { class: 'pill', title: 'Dní v řadě, kdy jsi cvičil', text: s + ' ' + dny(s) + ' v řadě' }));
+      return;
+    }
+    var inRun = L === 'run';
+    var title = inRun ? (ex && ex.title) || 'Cvičení' : { day: 'Kurz', theory: 'Výklad', cheat: 'Tahák', settings: 'Nastavení' }[L] || '';
+    topEl.append(iconBtn('back', inRun ? 'Zavřít cvičení' : 'Zpět', inRun ? IC.close : IC.back, uiBack), h('div', { class: 'htitle', text: title }));
+    if (DICT && (inRun || L === 'theory')) topEl.append(iconBtn('dictbtn', 'Slovník', IC.search, function () { openDict(''); }));
+    else topEl.append(h('span', { class: 'hspace' }));
+  }
+
   function render() {
+    hidePop();
+    var L = topLayer(), inRun = L === 'run';
+    var showTabs = !!BANK && !inRun && L !== 'theory';
+    tabbarEl.hidden = !showTabs;
+    document.body.classList.toggle('has-tabs', showTabs);
+    tabbarEl.querySelectorAll('.tb').forEach(function (b) {
+      if (b.getAttribute('data-tab') === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    renderHeader(L);
     renderProgress();
     stage.replaceChildren();
-    backEl.hidden = phase === 'hub' || phase === 'empty';
-    if (phase === 'hub') { modeEl.hidden = true; }
-    else if (ex) { modeEl.textContent = ex.mode || ''; modeEl.hidden = !ex.mode || !!ex.bank; }
-    if (phase === 'theory' || phase === 'sheet') { modeEl.hidden = true; }
-    if (phase === 'hub') stage.append(hubView());
-    else if (phase === 'theory') stage.append(theoryView());
-    else if (phase === 'sheet') stage.append(sheetView());
-    else if (phase === 'empty') stage.append(emptyCard());
-    else if (phase === 'intro') stage.append(introCard());
-    else if (phase === 'item') stage.append(itemCard());
-    else stage.append(summaryCard());
-    if (phase === 'item') {
+    dictHostEl = null;
+    if (inRun) {
+      if (phase === 'intro') stage.append(introCard());
+      else if (phase === 'item') stage.append(itemCard());
+      else stage.append(summaryCard());
+    } else if (!BANK) stage.append(emptyCard());
+    else if (L === 'day') stage.append(dayView());
+    else if (L === 'theory') stage.append(theoryView());
+    else if (L === 'cheat') stage.append(h('div', { class: 'view' }, sheetCard()));
+    else if (L === 'settings') stage.append(settingsView());
+    else if (tab === 'course') stage.append(courseView());
+    else if (tab === 'practice') stage.append(practiceView());
+    else if (tab === 'dict') stage.append(dictView());
+    else if (tab === 'me') stage.append(meView());
+    else stage.append(todayView());
+    if (inRun && phase === 'item') {
       var f = stage.querySelector('input.gap:not(:disabled), input.cg:not(:disabled), textarea:not(:disabled)');
       if (f) { try { f.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     }
+    saveUi();
   }
 
   function renderProgress() {
     progressEl.replaceChildren();
-    if (!ex || phase === 'empty' || phase === 'summary') { progressEl.hidden = true; return; }
+    if (!ex || topLayer() !== 'run' || phase === 'summary') { progressEl.hidden = true; return; }
     progressEl.hidden = false;
     var nDone = 0;
     ex.items.forEach(function (_, i) {
@@ -689,7 +868,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
       h('p', { class: 'meta', text: n + ' ' + plural(n) + ' · co spleteš, vrátí se, dokud to dvakrát po sobě nedáš správně' }),
       h('div', { class: 'actions' },
         h('button', { class: 'btn primary', type: 'button', text: 'Začít',
-          onclick: function () { phase = 'item'; idx = queue[0]; render(); } })));
+          onclick: function () { phase = 'item'; idx = queue[0]; saveRun(); render(); } })));
   }
 
   function passageEl(p) {
@@ -714,7 +893,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     var it = ex.items[idx];
     var kind = it.kind || 'fill';
     var rep = learn[idx] && learn[idx].tries > 0;
-    var card = h('section', { class: 'card', 'data-id': it.id || null, 'data-rep': rep ? '1' : null });
+    var card = h('section', { class: 'card item', 'data-id': it.id || null, 'data-rep': rep ? '1' : null });
     if (rep) card.append(h('span', { class: 'tag again', text: 'Znovu' }));
     var slot = h('div', { class: 'slot', 'aria-live': 'polite' });
     var actions = h('div', { class: 'actions' });
@@ -866,7 +1045,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
         var ok = norm(v) !== '' && (norm(v) === norm(g.post) || norm(v) === norm(full));
         g.inp.disabled = true;
         g.inp.classList.add(ok ? 'ok' : 'bad');
-        if (!ok) g.inp.parentNode.append(h('span', { class: 'fix', text: '→ ' + full }));
+        if (!ok) g.inp.parentNode.after(h('span', { class: 'fix', text: '→ ' + full })); // may wrap to the next line on a phone
         var shown = v === '' ? '' : (norm(v).length > g.post.length && norm(v).indexOf(norm(g.pre)) === 0 ? v : g.pre + v);
         return { given: shown, expected: full, correct: ok, tag: g.tag, note: g.note, skipped: v === '' };
       });
@@ -1150,6 +1329,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     if (list.indexOf(ctx.given) < 0) list.push(ctx.given);
     L.missed = L.tries > 1 ? L.missed : false; L.streak = L.need = 1; L.done = true;
     queue = queue.filter(function (q) { return q !== i; });
+    saveRun();
     if (outcomes[i] && L.tries === 1) {
       outcomes[i].parts.forEach(function (p) { p.correct = true; });
       if (!retryMode) untrackBad(it, outcomes[i].parts[0].tag || it.tag);
@@ -1314,6 +1494,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     }
     queue.shift();
     if (!L.done) queue.splice(Math.min(queue.length, ok ? REQUEUE_OK : REQUEUE_BAD), 0, idx);
+    saveRun();
     hidePop();
     if (ctx.it.kind !== 'write' && ctx.trLine && ctx.trLine()) ctx.trLine().remove();
     showFeedback(ctx, parts, o, L);
@@ -1321,6 +1502,8 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
 
   function finish() {
     var all = [];
+    outcomes = outcomes.filter(Boolean);
+    clearRun();
     outcomes.forEach(function (o) { all = all.concat(o.parts); });
     var tags = {};
     all.forEach(function (p) { if (!p.correct && p.tag) tags[p.tag] = (tags[p.tag] || 0) + 1; });
@@ -1455,7 +1638,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
           onclick: function () { startSession(session.setId, session.n, null); } }));
       }
       if (textItems.length) actions.append(copyBtn);
-      actions.append(h('button', { class: 'btn ghost', type: 'button', text: 'Přehled', onclick: goHub }));
+      actions.append(h('button', { class: 'btn ghost', type: 'button', text: 'Hotovo', onclick: uiBack }));
       card.append(actions, fallback);
       return card;
     }
@@ -1667,8 +1850,10 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
   }
   function adoptProg(p) {
     prog = p; pruneProg(); saveLocal();
-    if (phase === 'hub') render();
+    if (calmView()) render();
   }
+  // re-rendering is safe (nothing typed or half-read gets lost)
+  function calmView() { var L = topLayer(); return !L ? tab !== 'dict' : L === 'day'; }
 
   /* ---------- sync via a secret GitHub Gist ---------- */
 
@@ -2028,6 +2213,9 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
   }
 
   function startSession(setId, n, blockKey) {
+    // the same exercise is still half-done: carry on with it instead of starting over
+    var r = savedRun();
+    if (r && r.session && r.session.setId === setId && (r.session.blockKey || null) === (blockKey || null)) { resumeRun(r); return; }
     var items, title, mode;
     var sp = setId.indexOf('__') === 0 ? specialItems(setId, n) : null;
     if (sp) {
@@ -2049,7 +2237,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
       items: items.map(function (it) { return Object.assign({}, it); })
     };
     loadExercise(o, { fresh: true, skip: true });
-    try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    scrollTop();
   }
 
   function planBlocks() {
@@ -2073,9 +2261,10 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     // a review block with nothing to review (no mistakes, nothing due) simply counts as done
     if (b.set.indexOf('__') === 0 && !setCount(b.set, b.n)) {
       prog.done[b.key] = dayKey(); touch(); syncSoon(0);
-      var nb = nextBlock(b.key);
-      if (nb && phase !== 'hub') { startBlock(nb); return; }
-      phase = 'hub'; render(); return;
+      var nb = nextBlock(b.key), L = topLayer(), inFlow = L === 'run' || L === 'theory';
+      if (nb && inFlow) { startBlock(nb); return; }
+      if (inFlow) uiBack(); else render();
+      return;
     }
     startSession(b.set, b.n, b.key);
   }
@@ -2089,12 +2278,57 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     return st.all ? poolOf(st).length : Math.min(n || st.n, poolOf(st).length);
   }
 
-  function goHub() {
+  // closing an exercise: a half-done one is kept and can be resumed later
+  function leaveRun() {
+    if (SPEAK) SPEAK.stop();
+    if (ex && phase !== 'summary') saveRun(false);
     ex = null; baseEx = null; retryMode = false; session = null; result = null; outcomes = [];
     phase = 'hub';
-    render();
-    try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
   }
+
+  /* ---------- an exercise in progress survives leaving it, closing the app and reloads ---------- */
+  var RUN_KEY = 'de-run-v1', UI_KEY = 'de-ui-v1', FRESH = 30 * 60 * 1000;
+  function saveRun(active) {
+    if (!ex || phase === 'summary') return;
+    try {
+      localStorage.setItem(RUN_KEY, JSON.stringify({ t: Date.now(), active: active !== false, ex: ex, base: baseEx && baseEx !== ex ? baseEx : null,
+        retry: retryMode, learn: learn, queue: queue, outcomes: outcomes, session: session, intro: phase === 'intro' }));
+    } catch (e) { /* storage full: the exercise just can't be resumed */ }
+  }
+  function clearRun() { try { localStorage.removeItem(RUN_KEY); } catch (e) { /* ignore */ } }
+  function savedRun() {
+    try {
+      var r = JSON.parse(localStorage.getItem(RUN_KEY) || 'null');
+      if (r && validEx(r.ex) && Array.isArray(r.queue) && Array.isArray(r.learn) && r.learn.length === r.ex.items.length &&
+        r.queue.every(function (q) { return typeof q === 'number' && q >= 0 && q < r.learn.length; })) return r;
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+  function runDone(r) { return r.learn.filter(function (L) { return L && L.done; }).length; }
+  function prefetchAudio(items) {
+    if (SPEAK && SPEAK.prefetch) SPEAK.prefetch([].concat.apply([], items.map(function (it) {
+      return it.kind === 'listen' ? [it.text] : it.passage && it.passage.audio ? [it.passage.text] : (it.kind === 'sentence' || it.kind === 'order') ? [it.answer[0]] : [];
+    })));
+  }
+  function resumeRun(r) {
+    ex = r.ex; baseEx = r.base || r.ex; retryMode = !!r.retry; learn = r.learn; queue = r.queue;
+    outcomes = Array.isArray(r.outcomes) ? r.outcomes : []; session = r.session || null; result = null; savedState = 'none';
+    if (topLayer() !== 'run') openLayer('run', topLayer() === 'theory');
+    prefetchAudio(ex.items);
+    scrollTop();
+    if (!queue.length) { finish(); return; }
+    idx = queue[0];
+    phase = r.intro ? 'intro' : 'item';
+    saveRun();
+    render();
+  }
+  function saveUi() {
+    try {
+      localStorage.setItem(UI_KEY, JSON.stringify({ t: Date.now(), tab: tab, layers: layers.filter(function (l) { return l !== 'run'; }),
+        day: courseDay, theory: theoryDay, week: openWeek }));
+    } catch (e) { /* ignore */ }
+  }
+  function loadUi() { try { return JSON.parse(localStorage.getItem(UI_KEY) || 'null'); } catch (e) { return null; } }
 
   function dayDone(di) {
     var d = BANK.plan[di];
@@ -2193,7 +2427,8 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     return n;
   }
   var theoryDay = 0;
-  function openTheory(di) { theoryDay = di; phase = 'theory'; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } }
+  function openTheory(di) { theoryDay = di; openLayer('theory'); render(); scrollTop(); }
+  function openDay(di) { courseDay = di; openLayer('day'); render(); scrollTop(); }
   function dayBlocks(di) {
     var d = BANK.plan[di];
     return d.blocks.map(function (b, bi) { return { day: di, key: 'd' + d.day + 'b' + bi, set: b.set, n: b.n, label: b.label }; });
@@ -2224,13 +2459,13 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     var go = h('button', { class: 'btn primary', type: 'button', text: 'Začít cvičení', onclick: function () {
       prog.done[theoryKey(d)] = dayKey(); touch(); syncSoon(0);
       var open = dayBlocks(theoryDay).filter(function (b) { return !prog.done[b.key]; });
-      if (open.length) startBlock(open[0]); else goHub();
+      if (open.length) startBlock(open[0]); else uiBack();
     } });
     return h('section', { class: 'card theory' },
       h('h2', { text: 'Týden ' + (d.week || 1) + ' · Den ' + d.day + ' · Výklad' }),
       h('h1', { class: 'title', text: d.title }),
       theoryBlocks(d.theory || []),
-      h('p', { class: 'meta', text: 'Výklad najdeš kdykoli znovu v přehledu u lekce.' }),
+      h('p', { class: 'meta', text: 'Výklad najdeš kdykoli znovu v Kurzu u lekce.' }),
       h('div', { class: 'actions' }, go));
   }
 
@@ -2334,13 +2569,13 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
           h('p', { class: 'lvl', text: 'Úroveň ' + lv.n + ' · ' + lv.title + ' · ' + total + ' XP' }))),
       h('div', { class: 'wbar', title: lv.toNext + ' XP do další úrovně' }, h('span', { style: 'width:' + lv.pct + '%' })),
       h('p', { class: 'meta', text: lv.toNext ? 'Do úrovně ' + (lv.n + 1) + ' chybí ' + lv.toNext + ' XP.' : 'Nejvyšší úroveň.' }),
-      h('div', { class: 'stats' },
-        h('div', { class: 'stat' }, h('b', { text: c.label }), h('span', { text: 'odhad úrovně (medián dovedností)' })),
+      h('div', { class: 'stats three' },
+        h('div', { class: 'stat' }, h('b', { text: c.label }), h('span', { text: 'odhad úrovně' })),
         h('div', { class: 'stat' }, h('b', { text: String(streak()) }), h('span', { text: 'dní v řadě' })),
         h('div', { class: 'stat' }, h('b', { text: String(masteredAll) }), h('span', { text: 'zvládnutých úkolů' })),
         h('div', { class: 'stat' }, h('b', { text: String(myWordList().length) }), h('span', { text: 'mých slovíček' })),
         h('div', { class: 'stat' }, h('b', { text: st.n ? st.pct + ' %' : '–' }), h('span', { text: 'úspěšnost' }))),
-      h('p', { class: 'sub', text: 'XP: 10 za správnou odpověď, 3 za snahu i při chybě, 15 za každý zvládnutý úkol (3× po sobě správně v opakování). Úroveň A1–B2 u každé dovednosti: úroveň je splněná, když máš z jejích úkolů vyzkoušeno aspoň 12 a 70 % z nich teď umíš (nižší úroveň, kterou jsi procvičil, musí být splněná) (procenta ukazují, jak blízko jsi); „+“ = další úroveň je rozpracovaná, „−“ = na cestě k první úrovni. Kurz zatím obsahuje látku do B1, takže B2 se zatím odhadnout nedá. Splněno ' + c.days + ' / ' + BANK.plan.length + ' dní kurzu.' }));
+      h('details', {}, h('summary', { text: 'Jak se počítá XP a úroveň' }), h('p', { class: 'sub', style: 'margin-top:8px', text: 'Odhad úrovně = medián dovedností. XP: 10 za správnou odpověď, 3 za snahu i při chybě, 15 za každý zvládnutý úkol (3× po sobě správně v opakování). Úroveň A1–B2 u každé dovednosti: úroveň je splněná, když máš z jejích úkolů vyzkoušeno aspoň 12 a 70 % z nich teď umíš (nižší úroveň, kterou jsi procvičil, musí být splněná) (procenta ukazují, jak blízko jsi); „+“ = další úroveň je rozpracovaná, „−“ = na cestě k první úrovni. Kurz zatím obsahuje látku do B1, takže B2 se zatím odhadnout nedá. Splněno ' + c.days + ' / ' + BANK.plan.length + ' dní kurzu.' })));
     var list = h('ul', { class: 'skills' }, stats.map(function (x) {
       var tried = x.ok + x.bad;
       var acc = tried ? Math.round(100 * x.ok / tried) : null;
@@ -2361,67 +2596,112 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     return h('div', { style: 'display:grid;gap:14px' }, hero, h('section', { class: 'card' }, h('h2', { text: 'Dovednosti' }), list));
   }
 
-  function hubView() {
-    var wrap = h('div', { class: 'hub', style: 'display:grid;gap:14px' });
-    if (!BANK) {
-      wrap.append(emptyCard());
-      return wrap;
-    }
-    if (hubDay < 0 || hubDay >= BANK.plan.length) hubDay = 0;
+  /* ---------- tab views ---------- */
+  var WDAYS = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
+  function vhead(title, sub) { return h('div', { class: 'vhead' }, h('h1', { class: 'title', text: title }), sub ? h('p', { class: 'sub', text: sub }) : null); }
+  function navRow(label, small, onclick, opts) {
+    opts = opts || {};
+    return h('li', {}, h('button', { class: 'row rowlink' + (opts.cls ? ' ' + opts.cls : ''), type: 'button', disabled: !!opts.disabled, onclick: onclick },
+      opts.badge || null, h('span', { class: 'grow' }, label, small ? h('small', { text: small }) : null), h('span', { class: 'go' + (opts.go ? '' : ' chev-go'), text: opts.go || '›' })));
+  }
+  function dayKind(d) { return (d.theory ? 'výklad + ' : '') + d.blocks.length + ' cvičení'; }
+  function daySteps(di) {
+    var d = BANK.plan[di], steps = [];
+    if (d.theory) steps.push({ t: 'Výklad', done: !!prog.done[theoryKey(d)] });
+    dayBlocks(di).forEach(function (b) { steps.push({ t: b.label, done: !!prog.done[b.key], key: b.key }); });
+    return steps;
+  }
 
-    var st = statsOf();
-    var head = h('section', { class: 'card' },
-      h('h1', { class: 'title', text: 'Kurz němčiny' }),
-      h('p', { class: 'sub', text: 'Lekce po dnech, každý týden nové téma a na konci opakování. Na německé slovo klepni – uvidíš překlad a můžeš si ho uložit do svých slovíček. Co spleteš, vrátí se, dokud to dvakrát po sobě nedáš správně, a pak znovu v opakování za pár dní.' }),
-      h('div', { class: 'stats' },
-        h('div', { class: 'stat' }, h('b', { text: String(st.n) }), h('span', { text: 'splněných úkolů' })),
-        h('div', { class: 'stat' }, h('b', { text: st.n ? st.pct + ' %' : '–' }), h('span', { text: 'úspěšnost' })),
-        h('div', { class: 'stat' }, h('b', { text: st.active + ' / 7' }), h('span', { text: 'dní za týden' })),
-        h('div', { class: 'stat' }, h('b', { text: String(streak()) }), h('span', { text: 'dní v řadě' }))));
-    wrap.append(head);
-
-    // today: one obvious next step
+  // Today: one obvious next step, then the daily review; everything else lives in the other tabs.
+  function todayView() {
+    var wrap = h('div', { class: 'view' });
+    var now = new Date();
+    wrap.append(vhead('Dnes', WDAYS[now.getDay()] + ' ' + now.getDate() + '. ' + (now.getMonth() + 1) + '.'));
     var nextDi = firstOpenDay(), nd = BANK.plan[nextDi];
     var allDone = BANK.plan.every(function (d, i) { return dayDone(i); });
-    var started = dayBlocks(nextDi).some(function (b) { return prog.done[b.key]; }) || (nd.theory && prog.done[theoryKey(nd)]);
-    var nDue = dueItems().length + wordsDue().length;
-    var today1 = h('section', { class: 'card today' }, h('h2', { text: 'Dnes' }));
-    if (!allDone) {
-      today1.append(h('p', { class: 'lead' }, h('b', { text: 'Týden ' + (nd.week || 1) + ', den ' + nd.day + ': ' }), nd.title),
-        h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', text: started ? 'Pokračovat' : 'Začít den ' + nd.day,
-          onclick: function () { startDay(nextDi); } })));
-    } else {
-      today1.append(h('p', { class: 'lead', text: 'Celý kurz máš hotový. Teď drž formu opakováním.' }));
+    var run = savedRun();
+    var steps = daySteps(nextDi);
+    var runNext = !!(run && run.session && steps.some(function (s) { return s.key && s.key === run.session.blockKey; }));
+    if (run && !runNext) {
+      var nT = run.learn.length, nD = runDone(run);
+      wrap.append(h('section', { class: 'card resume' },
+        h('p', { class: 'eyebrow', text: 'Rozpracované cvičení' }),
+        h('p', { class: 'lead' }, h('b', { text: run.ex.title || 'Cvičení' })),
+        h('div', { class: 'wbar', title: nD + ' / ' + nT }, h('span', { style: 'width:' + Math.round(100 * nD / Math.max(1, nT)) + '%' })),
+        h('p', { class: 'meta', text: 'Zvládnuto ' + nD + ' z ' + nT + ' – pokračuješ tam, kde jsi skončil.' }),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn ghost', type: 'button', style: 'flex:1', text: 'Dokončit', onclick: function () { resumeRun(run); } }),
+          h('button', { class: 'btn ghost', type: 'button', text: 'Zahodit', onclick: function () { clearRun(); render(); } }))));
     }
-    today1.append(h('button', { class: 'row', type: 'button', disabled: nDue === 0, onclick: function () { startSession('__due', 20, null); } },
-      h('span', {}, 'Dnešní opakování', h('small', { text: nDue ? nDue + ' ' + plural(nDue) + ' je na řadě (opakování v rozestupech 1, 2, 4, 8 … dní)' : 'na dnešek nic – zítra zase' })),
-      h('span', { class: 'go', text: nDue ? 'Spustit' : '✓' })),
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn ghost', type: 'button', text: 'Karta postavy', onclick: function () { phase = 'sheet'; render(); try { window.scrollTo(0, 0); } catch (e) { /* ignore */ } } }),
-        h('button', { class: 'btn ghost', type: 'button', text: 'Slovník', onclick: function () { openDict(''); } })));
-    wrap.append(today1);
+    var nDue = dueItems().length + wordsDue().length;
+    if (!allDone) {
+      var started = runNext || steps.some(function (s) { return s.done; });
+      var cur = -1;
+      steps.forEach(function (s, i) { if (cur < 0 && !s.done) cur = i; });
+      var nDone = steps.filter(function (s) { return s.done; }).length;
+      wrap.append(h('section', { class: 'card next' },
+        h('p', { class: 'eyebrow', text: 'Týden ' + (nd.week || 1) + ' · den ' + nd.day + ' z ' + BANK.plan.length + (nDone ? ' · hotovo ' + nDone + ' z ' + steps.length : '') }),
+        h('h2', { class: 'big', text: nd.title }),
+        h('ol', { class: 'steps', 'aria-label': 'Co tě dnes čeká' }, steps.map(function (s, i) {
+          return h('li', { class: s.done ? 'done' : i === cur ? 'cur' : '' }, h('span', { class: 'dot', 'aria-hidden': 'true', text: s.done ? '✓' : '' }),
+            h('span', { text: s.t + (s.done ? ' – hotovo' : '') }));
+        })),
+        h('button', { class: 'btn primary xl', type: 'button', text: started ? 'Pokračovat' : 'Začít den ' + nd.day, onclick: function () { startDay(nextDi); } })));
+    } else {
+      wrap.append(h('section', { class: 'card next' },
+        h('p', { class: 'eyebrow', text: 'Kurz' }),
+        h('h2', { class: 'big', text: 'Celý kurz máš hotový' }),
+        h('p', { class: 'txt', text: 'Teď drž formu: každý den opakování a pak cokoli z Procvičit.' })));
+    }
+    var rev = h('section', { class: 'card' }, h('h2', { text: 'Opakování na dnes' }));
+    if (nDue) {
+      rev.append(h('p', { class: 'txt', text: nDue + ' ' + plural(nDue) + ' na řadě. Pár minut, ať ti naučené nevyprchá.' }),
+        h('div', { class: 'actions' }, h('button', { class: allDone ? 'btn primary xl' : 'btn ghost', type: 'button', text: 'Spustit opakování', style: allDone ? null : 'width:100%',
+          onclick: function () { startSession('__due', 20, null); } })));
+    } else rev.append(h('p', { class: 'meta', text: '✓ Na dnešek nic – zítra zase.' }));
+    wrap.append(rev);
+    var st = statsOf(), sk = streak();
+    wrap.append(h('section', { class: 'card' }, h('div', { class: 'stats three' },
+      h('div', { class: 'stat' }, h('b', { text: String(st.n) }), h('span', { text: 'splněných úkolů' })),
+      h('div', { class: 'stat' }, h('b', { text: st.n ? st.pct + ' %' : '–' }), h('span', { text: 'úspěšnost' })),
+      h('div', { class: 'stat' }, h('b', { text: String(sk) }), h('span', { text: dny(sk) + ' v řadě' })))));
+    wrap.append(h('p', { class: 'sub', style: 'text-align:center', text: 'Tip: na německé slovo v cvičení klepni – uvidíš překlad.' }));
+    return wrap;
+  }
 
-    // course: weeks → days → blocks
-    var day = BANK.plan[hubDay], wk = day.week || 1;
-    var wtabs = h('div', { class: 'wtabs', role: 'group', 'aria-label': 'Týdny' }, (BANK.weeks || [{ n: 1 }]).map(function (w) {
-      var di = dayIdxOfWeek(w.n), done = di.every(dayDone);
-      return h('button', { class: 'wtab' + (done ? ' done' : ''), type: 'button', text: 'Týden ' + w.n + (done ? ' ✓' : ''),
-        'aria-pressed': w.n === wk ? 'true' : 'false',
-        onclick: function () { var open = di.filter(function (i) { return !dayDone(i); }); hubDay = open.length ? open[0] : di[0]; render(); } });
-    }));
-    var wmeta = (BANK.weeks || []).filter(function (w) { return w.n === wk; })[0] || {};
-    var wdays = dayIdxOfWeek(wk), wdone = wdays.filter(dayDone).length;
-    var tabs = h('div', { class: 'tabs', role: 'group', 'aria-label': 'Dny týdne' }, wdays.map(function (i) {
-      var d = BANK.plan[i];
-      return h('button', { class: 'tab' + (dayDone(i) ? ' done' : ''), type: 'button', text: String(d.day),
-        'aria-pressed': i === hubDay ? 'true' : 'false', 'aria-label': 'Den ' + d.day,
-        onclick: function () { hubDay = i; render(); } });
-    }));
+  function courseView() {
+    var wrap = h('div', { class: 'view' });
+    var nDays = BANK.plan.length, doneDays = BANK.plan.filter(function (d, i) { return dayDone(i); }).length;
+    var cur = firstOpenDay(), curWeek = BANK.plan[cur].week || 1;
+    var ow = openWeek === null ? curWeek : openWeek;
+    wrap.append(vhead('Kurz', doneDays + ' z ' + nDays + ' dní hotovo · každý týden nové téma, na konci opakování a test'),
+      h('div', { class: 'wbar', title: doneDays + ' / ' + nDays + ' dní' }, h('span', { style: 'width:' + Math.round(100 * doneDays / nDays) + '%' })));
+    (BANK.weeks || [{ n: 1 }]).forEach(function (w) {
+      var di = dayIdxOfWeek(w.n), nd = di.filter(dayDone).length, all = nd === di.length, open = w.n === ow;
+      var head = h('button', { class: 'wk-head', type: 'button', 'aria-expanded': open ? 'true' : 'false',
+        onclick: function () { openWeek = open ? 0 : w.n; render(); } },
+        h('span', { class: 'badge' + (all ? ' ok' : w.n === curWeek ? ' cur' : ''), 'aria-hidden': 'true', text: all ? '✓' : String(w.n) }),
+        h('span', { class: 'grow' }, h('b', { text: 'Týden ' + w.n + (all ? ' ✓' : '') }), w.title ? h('small', { text: w.title }) : null),
+        h('span', { class: 'cnt', text: nd + '/' + di.length }), h('span', { class: 'chev', 'aria-hidden': 'true', text: '›' }));
+      var card = h('section', { class: 'card week' }, head);
+      if (open) card.append(h('ul', { class: 'rows days' }, di.map(function (i) {
+        var d = BANK.plan[i], dd = dayDone(i), isCur = i === cur && !dd;
+        return navRow(d.title, dd ? 'hotovo' : isCur ? 'na řadě · ' + dayKind(d) : dayKind(d), function () { openDay(i); },
+          { cls: dd ? 'done' : isCur ? 'cur' : '', badge: h('span', { class: 'badge sm' + (dd ? ' ok' : isCur ? ' cur' : ''), text: dd ? '✓' : String(d.day) }) });
+      })));
+      wrap.append(card);
+    });
+    return wrap;
+  }
+
+  function dayView() {
+    if (courseDay < 0 || courseDay >= BANK.plan.length) courseDay = 0;
+    var di = courseDay, day = BANK.plan[di];
     var rowsList = [];
     if (day.theory) {
       var tdone = !!prog.done[theoryKey(day)];
-      rowsList.push(h('li', {}, h('button', { class: 'row theory-row' + (tdone ? ' done' : ''), type: 'button', onclick: function () { openTheory(hubDay); } },
-        h('span', {}, 'Výklad', h('small', { text: 'pravidla a příklady k lekci' })), h('span', { class: 'go', text: tdone ? '✓ přečteno' : 'Číst' }))));
+      rowsList.push(h('li', {}, h('button', { class: 'row theory-row' + (tdone ? ' done' : ''), type: 'button', onclick: function () { openTheory(di); } },
+        h('span', { class: 'grow' }, 'Výklad', h('small', { text: 'pravidla a příklady k lekci' })), h('span', { class: 'go', text: tdone ? '✓ přečteno' : 'Číst' }))));
     }
     day.blocks.forEach(function (b, bi) {
       var key = 'd' + day.day + 'b' + bi;
@@ -2434,44 +2714,49 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
         : stx.kindLabel === 'Psaní' ? 'delší text' : stx.group === 'poslech' ? cnt + ' ' + plural(cnt) + ' · poslech' : cnt + ' ' + plural(cnt);
       rowsList.push(h('li', {}, h('button', { class: 'row' + (done ? ' done' : ''), type: 'button',
         onclick: function () { startBlock({ set: b.set, n: b.n, key: key, label: b.label }); } },
-        h('span', {}, b.label, h('small', { text: small })),
+        h('span', { class: 'grow' }, b.label, h('small', { text: small })),
         h('span', { class: 'go', text: done ? '✓ hotovo' : 'Spustit' }))));
     });
-    var planCard = h('section', { class: 'card' },
-      h('h2', { text: 'Kurz · týden ' + wk + (wmeta.title ? ': ' + wmeta.title : '') }),
-      wtabs,
-      h('div', { class: 'wbar', title: wdone + ' / ' + wdays.length + ' dní' }, h('span', { style: 'width:' + Math.round(100 * wdone / wdays.length) + '%' })),
-      tabs,
-      h('h1', { class: 'title', text: 'Den ' + day.day + ': ' + day.title + (dayDone(hubDay) ? ' ✓' : '') }),
-      h('ul', { class: 'rows' }, rowsList));
-    wrap.append(planCard);
+    var steps = daySteps(di), started = steps.some(function (s) { return s.done; });
+    var wrap = h('div', { class: 'view' },
+      h('section', { class: 'card' },
+        h('p', { class: 'eyebrow', text: 'Týden ' + (day.week || 1) + ' · Den ' + day.day }),
+        h('h1', { class: 'title', text: day.title + (dayDone(di) ? ' ✓' : '') }),
+        h('ul', { class: 'rows' }, rowsList),
+        dayDone(di) ? null : h('button', { class: 'btn primary xl', type: 'button', text: started ? 'Pokračovat v lekci' : 'Začít lekci',
+          onclick: function () { startDay(di); } })));
+    var nav = h('div', { class: 'actions' });
+    if (di > 0) nav.append(h('button', { class: 'btn ghost', type: 'button', style: 'flex:1', text: '‹ Den ' + BANK.plan[di - 1].day, onclick: function () { courseDay = di - 1; render(); scrollTop(); } }));
+    if (di < BANK.plan.length - 1) nav.append(h('button', { class: 'btn ghost', type: 'button', style: 'flex:1', text: 'Den ' + BANK.plan[di + 1].day + ' ›', onclick: function () { courseDay = di + 1; render(); scrollTop(); } }));
+    wrap.append(nav);
+    return wrap;
+  }
 
-    // review
+  function practiceView() {
+    var wrap = h('div', { class: 'view' }, vhead('Procvičit', 'Opakuj, co ti nejde, nebo si vyber cokoli mimo plán.'));
     var weak = weakTags().slice(0, 5);
+    var nDue = dueItems().length + wordsDue().length;
     var nWrong = Object.keys(prog.wrong).length, nWords = myWordList().length, nWDue = wordsDue().length;
     var rev = h('section', { class: 'card' },
       h('h2', { text: 'Opakování' }),
       h('ul', { class: 'rows' },
-        h('li', {}, h('button', { class: 'row', type: 'button', disabled: nWrong === 0, onclick: function () { startSession('__wrong', 15, null); } },
-          h('span', {}, 'Moje chyby', h('small', { text: nWrong ? nWrong + ' úkolů čeká na opravu' : 'zatím žádné chyby' })), h('span', { class: 'go', text: 'Spustit' }))),
-        h('li', {}, h('button', { class: 'row', type: 'button', disabled: !weak.length, onclick: function () { startSession('__weak', 12, null); } },
-          h('span', {}, 'Slabá místa', h('small', { text: weak.length ? 'témata s nejvíc chybami' : 'zatím žádná' })), h('span', { class: 'go', text: 'Spustit' }))),
-        h('li', {}, h('button', { class: 'row', type: 'button', disabled: nWords === 0, onclick: function () { startSession('__words', 15, null); } },
-          h('span', {}, 'Moje slovíčka', h('small', { text: nWords ? nWords + ' slov' + (nWDue ? ' · ' + nWDue + ' na řadě' : '') : 'přidej si slova ze slovníku nebo klepnutím na slovo' })), h('span', { class: 'go', text: 'Spustit' })))));
+        navRow('Dnešní opakování', nDue ? nDue + ' ' + plural(nDue) + ' je na řadě (rozestupy 1, 2, 4, 8 … dní)' : 'na dnešek nic – zítra zase',
+          function () { startSession('__due', 20, null); }, { disabled: nDue === 0, go: nDue ? 'Spustit' : '✓' }),
+        navRow('Moje chyby', nWrong ? nWrong + ' úkolů čeká na opravu' : 'zatím žádné chyby', function () { startSession('__wrong', 15, null); }, { disabled: nWrong === 0, go: 'Spustit' }),
+        navRow('Slabá místa', weak.length ? 'témata s nejvíc chybami' : 'zatím žádná', function () { startSession('__weak', 12, null); }, { disabled: !weak.length, go: 'Spustit' }),
+        navRow('Moje slovíčka', nWords ? nWords + ' slov' + (nWDue ? ' · ' + nWDue + ' na řadě' : '') : 'přidej si slova ze slovníku nebo klepnutím na slovo',
+          function () { startSession('__words', 15, null); }, { disabled: nWords === 0, go: 'Spustit' })));
     if (weak.length) {
       rev.append(h('p', { class: 'sub', text: 'Nejčastější chyby podle témat – klepnutím procvičíš:' }),
         h('div', { class: 'weak' }, weak.map(function (r) {
-          return h('button', { class: 'chip', type: 'button', style: 'cursor:pointer', text: r.t + ' · ' + Math.round(100 * r.bad / (r.ok + r.bad)) + ' % chyb',
+          return h('button', { class: 'chip', type: 'button', style: 'cursor:pointer;min-height:36px', text: r.t + ' · ' + Math.round(100 * r.bad / (r.ok + r.bad)) + ' % chyb',
             onclick: function () { startSession('__tag:' + r.t, 10, null); } });
         })));
     }
     wrap.append(rev);
 
-    wrap.append(sheetCard());
-
-    // library
     var lib = h('section', { class: 'card' }, h('h2', { text: 'Knihovna cvičení' }),
-      h('p', { class: 'sub', text: 'Cokoli si můžeš vybrat mimo plán. Nejdřív přijdou úkoly, které jsi ještě neviděl.' }));
+      h('p', { class: 'sub', text: 'Nejdřív přijdou úkoly, které jsi ještě neviděl.' }));
     BANK.groups.forEach(function (g) {
       var sets = BANK.sets.filter(function (x) { return x.group === g.id; });
       lib.append(h('details', { class: 'grp' }, h('summary', { text: g.title }),
@@ -2480,18 +2765,40 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
           var pool = poolOf(x);
           var seen = pool.filter(function (it) { return prog.seen[it.id]; }).length;
           return h('li', {}, h('button', { class: 'row', type: 'button', onclick: function () { startSession(x.id, x.n, null); } },
-            h('span', {}, x.title, h('small', { text: x.all ? (seen ? 'splněno' : x.desc) : seen + ' / ' + pool.length + ' viděno · ' + x.desc })),
+            h('span', { class: 'grow' }, x.title, h('small', { text: x.all ? (seen ? 'splněno' : x.desc) : seen + ' / ' + pool.length + ' viděno · ' + x.desc })),
             h('span', { class: 'go', text: x.all ? 'Spustit' : x.n + '×' })));
         }))));
     });
     wrap.append(lib);
+    wrap.append(h('section', { class: 'card' }, h('ul', { class: 'rows' },
+      navRow('Tahák', 'tabulky členů, koncovek, předložek a časů', function () { openLayer('cheat'); render(); scrollTop(); }))));
+    return wrap;
+  }
 
-    // settings
+  var dictHostEl = null;
+  function dictView() {
+    var host = h('div', { class: 'view' });
+    dictHostEl = host;
+    renderDict();
+    return host;
+  }
+
+  function meView() {
+    var wrap = h('div', { class: 'view' }, sheetView());
+    wrap.append(h('section', { class: 'card' }, h('ul', { class: 'rows' },
+      navRow('Nastavení', 'vzhled, synchronizace, hlasy, AI, záloha', function () { openLayer('settings'); render(); scrollTop(); }))),
+      h('section', { class: 'card' }, h('h2', { text: 'Jak to funguje' }),
+        h('p', { class: 'sub', text: 'Lekce po dnech, každý týden nové téma a na konci opakování. Co spleteš, vrátí se, dokud to dvakrát po sobě nedáš správně, a pak znovu v opakování za pár dní. Na německé slovo klepni – uvidíš překlad a můžeš si ho uložit do svých slovíček. Rozpracované cvičení se pamatuje, i když aplikaci zavřeš.' })),
+      h('p', { class: 'meta', id: 'appver', style: 'text-align:center', text: verText() }));
+    return wrap;
+  }
+
+  function settingsView() {
     var resetBtn = h('button', { class: 'btn ghost', type: 'button', text: 'Smazat postup' });
     var armed = false;
     resetBtn.addEventListener('click', function () {
       if (!armed) { armed = true; resetBtn.textContent = 'Opravdu smazat? Klepni znovu'; return; }
-      prog = emptyProg(); prog.reset = Date.now(); touch(); syncSoon(0); hubDay = 0; render();
+      prog = emptyProg(); prog.reset = Date.now(); touch(); syncSoon(0); courseDay = 0; openWeek = null; clearRun(); render();
     });
     var mta = h('textarea', { class: 'ta', rows: '5', 'aria-label': 'Cvičení ve formátu JSON', spellcheck: 'false' });
     var merr = h('p', { class: 'err', hidden: true });
@@ -2504,14 +2811,10 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
           loadExercise(o, { fresh: true });
         } catch (e) { merr.textContent = 'Tohle není platné cvičení.'; merr.hidden = false; }
       } })));
-    wrap.append(h('section', { class: 'card' },
-      h('details', { id: 'settings', open: settingsOpen ? true : null,
-        ontoggle: function (e) { settingsOpen = e.target.open; } },
-        h('summary', { text: 'Nastavení: vzhled, synchronizace, hlas, AI' }),
-        themeBlock(), syncBlock(), backupBlock(), voiceBlock(), aiBlock(),
-        h('div', { class: 'actions', style: 'margin:12px 0' }, resetBtn), manual)));
-    wrap.append(h('p', { class: 'meta', id: 'appver', style: 'text-align:center', text: verText() }));
-    return wrap;
+    var card = function (x) { return h('section', { class: 'card' }, x); };
+    return h('div', { class: 'view', id: 'settings' },
+      card(themeBlock()), card(syncBlock()), card(backupBlock()), card(voiceBlock()), card(aiBlock()),
+      card(h('div', { style: 'display:grid;gap:12px' }, h('h2', { text: 'Ostatní' }), h('div', { class: 'actions' }, resetBtn), manual)));
   }
 
   /* ---------- dictionary overlay ---------- */
@@ -2524,6 +2827,8 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     if (!DICT) return;
     if (typeof q === 'string' && q) { dictQ = q; dictTab = 'search'; }
     hidePop();
+    // already on the dictionary tab: just show the word there
+    if (!layers.length && tab === 'dict' && ovEl.hidden) { renderDict(); scrollTop(); return; }
     ovEl.hidden = false;
     document.body.style.overflow = 'hidden';
     renderDict();
@@ -2532,7 +2837,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     ovEl.hidden = true;
     document.body.style.overflow = '';
     if (SPEAK) SPEAK.stop();
-    if (phase === 'hub' || phase === 'sheet') render();
+    if (!layers.length && tab !== 'dict') render();
   }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !ovEl.hidden) closeDict(); });
 
@@ -2593,22 +2898,24 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     return box;
   }
   function renderDict() {
-    var app = h('div', { class: 'app' });
+    var inOv = !ovEl.hidden, host = inOv ? ovEl : dictHostEl;
+    if (!host) return;
+    var app = h('div', { class: inOv ? 'app dict' : 'dict view' });
     var input = h('input', { type: 'search', value: dictQ, placeholder: 'Hledej německy nebo česky…', 'aria-label': 'Hledat ve slovníku',
       autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'search' });
     var results = h('div', { style: 'display:grid;gap:12px', 'aria-live': 'polite' });
-    var head = h('div', { class: 'ov-head' }, input, h('button', { class: 'back', type: 'button', text: 'Zavřít', onclick: closeDict }));
+    var head = h('div', { class: 'ov-head' }, input, inOv ? h('button', { class: 'back', type: 'button', text: 'Zavřít', onclick: closeDict }) : null);
     var nMine = myWordList().length;
     var tabs = h('div', { class: 'dtabs' },
       h('button', { class: 'wtab', type: 'button', 'aria-pressed': dictTab === 'search' ? 'true' : 'false', text: 'Hledat', onclick: function () { dictTab = 'search'; renderDict(); } }),
       h('button', { class: 'wtab', id: 'mine-tab', type: 'button', 'aria-pressed': dictTab === 'mine' ? 'true' : 'false', text: 'Moje slovíčka (' + nMine + ')', onclick: function () { dictTab = 'mine'; renderDict(); } }));
-    app.append(head, tabs, results);
-    ovEl.replaceChildren(app);
+    app.append(inOv ? null : vhead('Slovník'), head, tabs, results);
+    host.replaceChildren(app);
     if (dictTab === 'mine') { input.hidden = true; mineList(results); return; }
     input.addEventListener('input', function () { dictQ = input.value; clearTimeout(dictTimer); dictTimer = setTimeout(function () { runSearch(results); }, 220); });
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { clearTimeout(dictTimer); runSearch(results); input.blur(); } });
     runSearch(results);
-    if (!dictQ) { try { input.focus(); } catch (e) { /* ignore */ } }
+    if (!dictQ && inOv) { try { input.focus(); } catch (e) { /* ignore */ } }
   }
   var dlBusy = false, dlText = '';
   function setDl(t) { dlText = t; var el = document.getElementById('dl-msg'); if (el) el.textContent = t; }
@@ -2678,7 +2985,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     results.replaceChildren.apply(results, kids);
   }
 
-  var settingsOpen = false, settingsMsg = null;
+  var settingsMsg = null;
 
   /* ---------- version ---------- */
   var appVer = null;
@@ -2711,7 +3018,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
   }
   function themeBlock() {
     var t = themeCfg();
-    var box = h('div', { style: 'display:grid;gap:10px;margin-top:12px' }, h('h2', { text: 'Vzhled' }));
+    var box = h('div', { style: 'display:grid;gap:10px' }, h('h2', { text: 'Vzhled' }));
     box.append(h('div', { class: 'dtabs', role: 'group', 'aria-label': 'Režim' }, [['', 'Podle systému'], ['light', 'Světlý'], ['dark', 'Tmavý']].map(function (m) {
       return h('button', { class: 'wtab', type: 'button', 'aria-pressed': (t.mode || '') === m[0] ? 'true' : 'false', text: m[1],
         onclick: function () { t.mode = m[0]; applyTheme(t); render(); } });
@@ -2724,7 +3031,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
   }
 
   function aiBlock() {
-    var box = h('div', { style: 'display:grid;gap:8px;margin-top:16px' }, h('h2', { text: 'Oprava textů pomocí AI (nepovinné)' }));
+    var box = h('div', { style: 'display:grid;gap:8px' }, h('h2', { text: 'Oprava textů pomocí AI (nepovinné)' }));
     if (aiCfg) {
       box.append(h('p', { class: 'sub', text: 'Zapnuto. U chybných vět a u psaní můžeš klepnout na „Vysvětlit (AI)“ / „Opravit (AI)“. Používá tvůj klíč a tvůj kredit (asi 1–3 Kč za opravu textu).' }),
         h('div', { class: 'actions' }, h('button', { class: 'btn ghost', type: 'button', text: 'Odebrat klíč', onclick: function () {
@@ -2780,7 +3087,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
 
   var audioDl = '';
   function voiceBlock() {
-    var box = h('div', { style: 'display:grid;gap:8px;margin-top:16px' }, h('h2', { text: 'Hlasy pro poslech' }));
+    var box = h('div', { style: 'display:grid;gap:8px' }, h('h2', { text: 'Hlasy pro poslech' }));
     if (!SPEAK) return box;
     var rec = SPEAK.recordings && SPEAK.recordings();
     if (rec && rec.clips && rec.clips.length) {
@@ -2830,7 +3137,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
 
 
   function syncBlock() {
-    var box = h('div', { style: 'display:grid;gap:8px;margin-top:12px' }, h('h2', { text: 'Synchronizace mezi zařízeními' }));
+    var box = h('div', { style: 'display:grid;gap:8px' }, h('h2', { text: 'Synchronizace mezi zařízeními' }));
     if (syncCfg) {
       box.append(
         h('p', { class: 'sub', id: 'sync-status', text: syncStatus || (syncCfg.last ? 'Synchronizováno v ' + fmtTime(syncCfg.last) + '.' : 'Zapnuto.') }),
@@ -2892,7 +3199,7 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
       setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
     };
     settingsMsg = null;
-    return h('div', { style: 'display:grid;gap:8px;margin-top:16px' },
+    return h('div', { style: 'display:grid;gap:8px' },
       h('h2', { text: 'Záloha postupu' }),
       h('div', { class: 'actions' },
         h('button', { class: 'btn ghost', type: 'button', text: 'Exportovat postup', onclick: exp }),
@@ -2909,12 +3216,12 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
     outcomes = []; result = null; savedState = 'none';
     learn = o.items.map(function () { return { tries: 0, streak: 0, need: 1, done: false, missed: false, okGaps: null }; });
     // fetch this round's recordings now, so they play instantly (and offline later)
-    if (SPEAK && SPEAK.prefetch) SPEAK.prefetch([].concat.apply([], o.items.map(function (it) {
-      return it.kind === 'listen' ? [it.text] : it.passage && it.passage.audio ? [it.passage.text] : (it.kind === 'sentence' || it.kind === 'order') ? [it.answer[0]] : [];
-    })));
+    prefetchAudio(o.items);
     queue = o.items.map(function (_, i) { return i; });
     idx = queue[0];
     phase = (retry || (opts && opts.skip)) ? 'item' : 'intro';
+    if (topLayer() !== 'run') openLayer('run', topLayer() === 'theory');
+    saveRun();
     render();
   }
 
@@ -2968,13 +3275,14 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
   if (BANK) { initSrs(); initSkills(); backfillWords(); }
   applyTheme(themeCfg());
   loadVersion();
-  if (SPEAK && SPEAK.onVoices) SPEAK.onVoices(function () { if (phase === 'hub' && settingsOpen) render(); });
+  if (SPEAK && SPEAK.onVoices) SPEAK.onVoices(function () { if (topLayer() === 'settings') render(); });
   // the list of recordings arrives just after the first render: show the recording section once it's known
-  if (SPEAK && SPEAK.ready) SPEAK.ready().then(function () { if (phase === 'hub') render(); });
-  phase = BANK ? 'hub' : 'empty';
-  backEl.addEventListener('click', goHub);
-  var dictBtn = document.getElementById('dictbtn');
-  if (DICT) dictBtn.addEventListener('click', function () { openDict(''); }); else dictBtn.hidden = true;
+  if (SPEAK && SPEAK.ready) SPEAK.ready().then(function () { if (topLayer() === 'settings') render(); });
+  phase = 'hub';
+  tabbarEl.querySelectorAll('.tb').forEach(function (b) {
+    if (b.getAttribute('data-tab') === 'dict' && !DICT) b.hidden = true;
+    b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
+  });
   // warm up the dictionary (cached after the first download) once the app is idle
   if (DICT) (window.requestIdleCallback || function (f) { setTimeout(f, 2500); })(function () {
     DICT.load().then(function () { if (navigator.serviceWorker && navigator.serviceWorker.controller) DICT.cacheCore(); }, function () {});
@@ -2982,12 +3290,27 @@ details textarea { margin-top: 10px; min-height: 120px; font: 400 14px/1.4 ui-mo
   // first install: once the service worker takes over, store the dictionary core for offline use
   if (DICT && 'serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', function () { if (DICT.ready()) DICT.cacheCore(); });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) syncOnHide(); else syncSoon(0);
+    if (document.hidden) {
+      if (topLayer() === 'run') saveRun();
+      saveUi(); syncOnHide();
+    } else syncSoon(0);
   });
   window.addEventListener('pagehide', syncOnHide);
   window.addEventListener('online', function () { syncSoon(0); });
-  hubDay = BANK ? firstOpenDay() : 0;
-  render();
+  // Coming back soon after leaving the app (or after the phone dropped it from memory): same place as before.
+  // After a longer break: the Today tab, with the unfinished exercise offered there.
+  courseDay = BANK ? firstOpenDay() : 0;
+  var ui0 = loadUi(), fresh0 = !!(ui0 && Date.now() - num(ui0.t) < FRESH);
+  if (BANK && fresh0) {
+    if (TABS.indexOf(ui0.tab) >= 0 && (ui0.tab !== 'dict' || DICT)) tab = ui0.tab;
+    if (typeof ui0.day === 'number' && BANK.plan[ui0.day]) courseDay = ui0.day;
+    if (typeof ui0.theory === 'number' && BANK.plan[ui0.theory]) theoryDay = ui0.theory;
+    if (typeof ui0.week === 'number') openWeek = ui0.week;
+    (Array.isArray(ui0.layers) ? ui0.layers : []).forEach(function (l) { if (/^(day|theory|cheat|settings)$/.test(l)) openLayer(l); });
+  }
+  var run0 = BANK ? savedRun() : null;
+  if (run0 && run0.active && Date.now() - num(run0.t) < FRESH) resumeRun(run0);
+  else render();
   persistStorage();
   initSW();
   syncSoon(0);

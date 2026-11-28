@@ -1,13 +1,13 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
-const { waitForSW, answerCurrent, finishExercise, statDone, openSettings } = require('./helpers');
+const { waitForSW, answerCurrent, finishExercise, statDone, openSettings, goTab } = require('./helpers');
 
 test.skip(!!process.env.LIVE_URL, 'local-only suite');
 
 test('works fully offline after the first visit', async ({ page, context }) => {
   await page.goto('./');
-  await expect(page.getByRole('heading', { name: 'Kurz němčiny' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dnes', exact: true })).toBeVisible();
   await waitForSW(page);
 
   await context.setOffline(true);
@@ -16,7 +16,7 @@ test('works fully offline after the first visit', async ({ page, context }) => {
   await page.reload();
 
   // Hub renders from cache
-  await expect(page.getByRole('heading', { name: 'Kurz němčiny' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dnes', exact: true })).toBeVisible();
   await expect(page.locator('.brand')).toContainText('Deutsch Up');
 
   // Fonts come from the SW cache and actually load
@@ -64,6 +64,7 @@ test('progress survives a reload', async ({ page }) => {
   // mistakes survive a reload too (the original app wiped them on every start)
   const nWrong = Object.keys(prog.wrong).length;
   expect(nWrong).toBeGreaterThan(0);
+  await goTab(page, 'practice');
   await expect(page.getByText(nWrong + ' úkolů čeká na opravu')).toBeVisible();
 });
 
@@ -102,6 +103,7 @@ test('export → import round trip restores progress', async ({ page }, testInfo
   expect(await statDone(page)).toBe(0);
 
   // valid backup restores everything
+  await openSettings(page);
   await page.locator('input[type=file]').setInputFiles(file);
   await expect(page.getByText('Postup ze zálohy je načtený a sloučený.')).toBeVisible();
   expect(await statDone(page)).toBe(3);
@@ -127,6 +129,7 @@ test('merge keeps the newest state of each mistake', async ({ page }, testInfo) 
   await page.evaluate(([k, v]) => localStorage.setItem(k, v),
     ['de-prog-v1', JSON.stringify({ ...base, wrong: { [A]: 1000 }, fixed: { [B]: 1000 } })]);
   await page.reload();
+  await goTab(page, 'practice');
   await expect(page.getByText('1 úkolů čeká na opravu')).toBeVisible();
   // other device: fixed A later, got B wrong later, and C wrong
   const file = testInfo.outputPath('other.json');
@@ -137,6 +140,7 @@ test('merge keeps the newest state of each mistake', async ({ page }, testInfo) 
   const prog = JSON.parse(await page.evaluate(() => localStorage.getItem('de-prog-v1')));
   expect(Object.keys(prog.wrong).sort()).toEqual([B, C].sort());
   expect(Object.keys(prog.fixed)).toEqual([A]);
+  await goTab(page, 'practice');
   await expect(page.getByText('2 úkolů čeká na opravu')).toBeVisible();
 });
 
@@ -170,7 +174,7 @@ test('a new deploy shows the update banner and Obnovit activates it', async ({ p
     await expect(page.locator('#banner')).toContainText('Je k dispozici nová verze');
 
     await Promise.all([page.waitForEvent('load'), page.locator('#banner').getByRole('button', { name: 'Obnovit' }).click()]);
-    await expect(page.getByRole('heading', { name: 'Kurz němčiny' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dnes', exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('deutsch-up-')))).toEqual(['deutsch-up-nextdeploy']);
     await expect(page.locator('#banner')).toBeHidden();
   } finally {
@@ -178,42 +182,44 @@ test('a new deploy shows the update banner and Obnovit activates it', async ({ p
   }
 });
 
-test('missed items come back until answered right twice; only then is the block done', async ({ page }) => {
+test('missed items come back until answered right twice; leaving keeps the exercise, the block is done only at the end', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: /Začít den 1/ }).click();
   const card = page.locator('#stage .card');
-  const missed = await card.getAttribute('data-id');
+  const seen = [];
+  const record = async () => seen.push({ id: await card.getAttribute('data-id'), rep: await card.getAttribute('data-rep') });
+  await record();
   await card.getByRole('button', { name: 'Nevím' }).click();
   await expect(card.locator('.fb .learn')).toContainText('vrátí');
   await page.getByRole('button', { name: 'Další' }).click();
-
-  // leaving half-way does not complete the block
+  await record();
   await answerCurrent(page, { correct: true });
+
+  // leaving half-way does not complete the block, but the exercise is kept
   await page.locator('#back').click();
   expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('de-prog-v1')).done).length)).toBe(0);
-
-  await page.getByRole('button', { name: /^Pokračovat|^Začít den 1/ }).click();
-  const seen = [];
-  let answers = 0;
+  await page.getByRole('button', { name: 'Pokračovat' }).click();
+  await record();
+  expect(seen[2].id).not.toBe(seen[0].id); // carries on with the next task instead of starting over
+  expect(seen[2].id).not.toBe(seen[1].id);
   for (;;) {
-    seen.push({ id: await card.getAttribute('data-id'), rep: await card.getAttribute('data-rep') });
-    if (answers === 0) await card.getByRole('button', { name: 'Nevím' }).click();
-    else await answerCurrent(page, { correct: true });
-    answers += 1;
+    await answerCurrent(page, { correct: true });
     const next = page.getByRole('button', { name: /^Další$|^Zobrazit výsledek$/ });
     const label = await next.textContent();
     await next.click();
     if (label === 'Zobrazit výsledek') break;
+    await record();
   }
   const first = seen[0].id;
   const again = seen.filter((s) => s.id === first);
   expect(again).toHaveLength(3); // missed once + two correct repeats
   expect(again.slice(1).every((s) => s.rep === '1')).toBe(true);
   expect(seen.findIndex((s, i) => i > 0 && s.id === first)).toBeGreaterThan(1); // not repeated immediately
-  expect(answers).toBe(new Set(seen.map((s) => s.id)).size + 2);
-  await expect(page.locator('.score .big')).toHaveText(String(answers - 3));
+  const unique = new Set(seen.map((s) => s.id)).size;
+  expect(seen.length).toBe(unique + 2);
+  await expect(page.locator('.score .big')).toHaveText(String(unique - 1));
   const prog = await page.evaluate(() => JSON.parse(localStorage.getItem('de-prog-v1')));
   expect(Object.keys(prog.done)).toEqual(['d1b0']);
   expect(prog.wrong[first]).toBeTruthy(); // stays in "Moje chyby" for later review
-  expect(missed).toBeTruthy();
+  expect(await page.evaluate(() => localStorage.getItem('de-run-v1'))).toBeNull(); // finished: nothing left to resume
 });

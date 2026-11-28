@@ -21,7 +21,7 @@ Aplikace se pak spouští z plochy na celou obrazovku.
 Po prvním otevření funguje aplikace i bez internetu. Postup se ukládá v zařízení (localStorage).
 
 ### Synchronizace mezi zařízeními
-V přehledu dole: **Nastavení → Synchronizace mezi zařízeními**. Vytvoř si na GitHubu token
+Na kartě **Já → Nastavení → Synchronizace mezi zařízeními**. Vytvoř si na GitHubu token
 jen s oprávněním `gist` (odkaz „vytvořit token“ v aplikaci), vlož ho na každém zařízení a klepni na
 **Připojit**. Postup se uloží do tajného gistu `deutsch-up-progress.json` a slučuje se (nic se nepřepisuje)
 při spuštění, po každém bloku a při zavření aplikace. Token zůstává jen v daném prohlížeči.
@@ -31,6 +31,11 @@ zase načíst a sloučit.
 
 ## Co aplikace umí
 
+- **Ovládání jako mobilní aplikace**: dole karty **Dnes · Kurz · Procvičit · Slovník · Já**. Dnes ukazuje jeden další krok
+  (lekci dne) a opakování na dnes. Cvičení běží přes celou obrazovku, zavře se křížkem nebo tlačítkem Zpět telefonu.
+- **Rozpracované cvičení se pamatuje**: po návratu do aplikace (do 30 minut) pokračuje přesně tam, kde jsi skončil;
+  později ho nabídne karta Dnes („Dokončit“). Nic se neposouvá do strany ani na malém telefonu.
+
 - **Kurz na 7 týdnů (49 dní)**: týden 1 = pády, předložky, minulé časy; týdny 2–7 = slovosled a spojky, vedlejší věty
   a Konjunktiv II, vztažné věty a zájmena, stupňování a pasivum, struktury B1, závěrečné opakování. Každá lekce má výklad,
   cvičení, slovíčka a poslech; 6. den týdne je opakování, 7. den test s delšími větami, C-testem a psaním.
@@ -38,13 +43,13 @@ zase načíst a sloučit.
   poslech s otázkami (čte hlas zařízení), C-test, čtení, psaní s kontrolou zadání a vzorovým textem.
 - **Vysvětlení chyb** (`site/js/diagnose.js`): pozná špatný pád členu, koncovku přídavného jména, slabý tvar silného
   slovesa, ge- u příčestí, předložku podle češtiny, množné číslo, rod, přehlásku, překlep i sloveso na špatném místě.
-  Volitelně podrobné vysvětlení od Claude s vlastním API klíčem (Nastavení → Oprava textů pomocí AI).
-- **Opakování v rozestupech**: každý úkol se vrací po 1, 2, 4, 8, 16, 35, 70 dnech; „Dnešní opakování“ na přehledu.
-- **Slovník** (tlačítko Slovník nebo klepnutí na slovo): 168 000 německých hesel z Wiktionary, hledání i podle tvaru
+  Volitelně podrobné vysvětlení od Claude s vlastním API klíčem (Já → Nastavení → Oprava textů pomocí AI).
+- **Opakování v rozestupech**: každý úkol se vrací po 1, 2, 4, 8, 16, 35, 70 dnech; opakování na dnes je na kartě Dnes.
+- **Slovník** (karta Slovník, v cvičení lupa nahoře nebo klepnutí na slovo): 168 000 německých hesel z Wiktionary, hledání i podle tvaru
   (ging → gehen) a česky (pes → der Hund). Bez českého překladu ukáže anglický překlad a německý výklad.
   Slova jde přidat do **Mých slovíček**, která se procvičují s opakováním.
-- **Karta postavy**: 13 dovedností s úrovní, XP, úspěšností a slabým místem; odhad úrovně A2–B1.
-- **Vzhled**: světlý / tmavý / podle systému a barva zvýraznění (Nastavení → Vzhled).
+- **Karta postavy** (karta Já): 13 dovedností s úrovní, XP, úspěšností a slabým místem; odhad úrovně A2–B1.
+- **Vzhled**: světlý / tmavý / podle systému a barva zvýraznění (Já → Nastavení → Vzhled).
 
 ## Přegenerování bank.js
 

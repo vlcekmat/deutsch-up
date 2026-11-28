@@ -1,6 +1,6 @@
 // Course weeks 2+, mistake explanations, dictionary, my words, character sheet, listening.
 const { test, expect } = require('@playwright/test');
-const { answerCurrent, waitForSW } = require('./helpers');
+const { answerCurrent, waitForSW, openSettings, goTab } = require('./helpers');
 
 test.skip(!!process.env.LIVE_URL, 'local-only suite');
 
@@ -17,7 +17,7 @@ async function week1Done(page) {
 }
 
 async function loadCustom(page, items) {
-  await page.locator('details#settings summary').click();
+  await openSettings(page);
   await page.getByLabel('Cvičení ve formátu JSON').fill(JSON.stringify({ id: 'custom', title: 'Test', items }));
   await page.getByRole('button', { name: 'Načíst' }).click();
   await page.getByRole('button', { name: 'Začít' }).click();
@@ -27,8 +27,11 @@ test('after week 1 the course continues with day 8: theory first, then exercises
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await week1Done(page);
-  await expect(page.getByRole('heading', { name: 'Kurz němčiny' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Týden 1 ✓' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dnes', exact: true })).toBeVisible();
+  await goTab(page, 'course');
+  await expect(page.locator('.week', { hasText: 'Týden 1 ✓' })).toContainText('7/7');
+  await expect(page.locator('.days .row.cur')).toContainText('Sloveso na 2. místě');
+  await goTab(page, 'today');
   await page.getByRole('button', { name: 'Začít den 8' }).click();
   await expect(page.getByRole('heading', { name: 'Sloveso na 2. místě' })).toBeVisible();
   await expect(page.locator('.theory table')).toBeVisible();
@@ -94,8 +97,8 @@ test('accepting my own variant counts it as correct and remembers it', async ({ 
 
 test('dictionary: inflected forms, Czech search, words without Czech, my words drill', async ({ page }) => {
   await page.goto('./');
-  await page.locator('#dictbtn').click();
-  const ov = page.locator('#overlay');
+  await goTab(page, 'dict');
+  const ov = page.locator('.dict');
   const input = ov.getByLabel('Hledat ve slovníku');
   await input.fill('Häuser');
   await expect(ov.locator('.entry').first()).toContainText('das Haus');
@@ -135,7 +138,7 @@ test('tapping a word shows its meaning and can add it to my words', async ({ pag
 
 test('character sheet shows skill levels from past results', async ({ page }) => {
   await week1Done(page);
-  await page.getByRole('button', { name: 'Karta postavy' }).click();
+  await goTab(page, 'me');
   await expect(page.getByRole('heading', { name: 'Karta postavy' })).toBeVisible();
   const skills = page.locator('.skill');
   await expect(skills).toHaveCount(13);
@@ -199,7 +202,7 @@ test('every course day references existing sets and every item kind renders', as
 
 test('theme: dark mode and accent colour are applied and survive a reload', async ({ page }) => {
   await page.goto('./');
-  await page.locator('details#settings summary').click();
+  await openSettings(page);
   await page.getByRole('button', { name: 'Tmavý' }).click();
   await page.getByRole('button', { name: 'zelená' }).click();
   const read = () => page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.accent,
@@ -207,7 +210,7 @@ test('theme: dark mode and accent colour are applied and survive a reload', asyn
   expect(await read()).toEqual(['dark', 'green', 'rgb(16, 18, 24)', '#4CD38E']);
   await page.reload();
   expect(await read()).toEqual(['dark', 'green', 'rgb(16, 18, 24)', '#4CD38E']);
-  await page.locator('details#settings summary').click();
+  await openSettings(page);
   await page.getByRole('button', { name: 'Světlý' }).click();
   expect((await read())[2]).toBe('rgb(238, 241, 244)');
 });
@@ -225,7 +228,7 @@ test('my words and the review schedule merge across devices (import)', async ({ 
   fs.writeFileSync(file, JSON.stringify({ app: 'deutsch-up', kind: 'progress', prog: { ...base,
     words: { Katze: { w: 'die Katze', cs: 'kočka', a: 100, d: 200 }, Baum: { w: 'der Baum', cs: 'strom', a: 300, d: 0, s: [0, 1, 300] } },
     srs: { [id]: [3, 9, 200] }, alt: { [id]: ['Heute gehe ich ins Kino!'] } } }));
-  await page.locator('details#settings summary').click();
+  await openSettings(page);
   await page.locator('input[type=file]').setInputFiles(file);
   await expect(page.getByText('Postup ze zálohy je načtený a sloučený.')).toBeVisible();
   const p = await page.evaluate(() => JSON.parse(localStorage.getItem('de-prog-v1')));
@@ -254,7 +257,7 @@ test('vocabulary from exercises lands in my words: past practice and new answers
   expect(p.words.Tisch.d).toBe(9); // a word I removed is not added back
 
   // a new vocabulary task adds its word
-  await page.getByRole('button', { name: /Knihovna|Slovní zásoba/ }).first().isVisible();
+  await goTab(page, 'practice');
   await page.locator('details.grp', { hasText: 'Slovní zásoba' }).locator('summary').click();
   await page.getByRole('button', { name: /Volný čas a koníčky/ }).click();
   await answerCurrent(page, { correct: true });
@@ -268,15 +271,17 @@ test('vocabulary from exercises lands in my words: past practice and new answers
 
   // can be switched off
   await page.locator('#back').click();
-  await page.locator('#dictbtn').click();
-  await page.locator('#overlay').getByRole('button', { name: /Moje slovíčka \(\d+\)/ }).click();
-  await page.locator('#overlay').getByRole('button', { name: 'Zapnuto' }).click();
+  await goTab(page, 'dict');
+  await page.locator('.dict').getByRole('button', { name: /Moje slovíčka \(\d+\)/ }).click();
+  await page.locator('.dict').getByRole('button', { name: 'Zapnuto' }).click();
   expect(await page.evaluate(() => localStorage.getItem('de-autowords-v1'))).toBe('off');
 });
 
 test('version tag is shown', async ({ page }) => {
   await page.goto('./');
   const pkg = require('../package.json');
+  await expect(page.locator('#brandver')).toHaveText('v' + pkg.version.replace(/\.0$/, ''));
+  await goTab(page, 'me');
   await expect(page.locator('#appver')).toContainText('Deutsch Up ' + pkg.version + ' · build');
   await expect(page.locator('#brandver')).toHaveText('v' + pkg.version.replace(/\.0$/, ''));
 });
@@ -292,7 +297,7 @@ test('voices: female and male voice, test buttons, alternating in exercises', as
     s.speak = (u) => { window.__spoken.push([u.text, u.voice && u.voice.name, u.pitch]); setTimeout(() => u.onend && u.onend(), 0); };
   });
   await page.goto('./');
-  await page.locator('details#settings summary').click();
+  await openSettings(page);
   await expect(page.getByLabel('Ženský hlas', { exact: true })).toHaveValue('anna');
   await expect(page.getByLabel('Mužský hlas', { exact: true })).toHaveValue('markus');
   // device voices are tested with the device engine, not the recordings
@@ -321,7 +326,7 @@ test('character sheet estimates a CEFR level for each skill', async ({ page }) =
     localStorage.setItem('de-prog-v1', JSON.stringify({ v: 1, updated: 1, reset: 0, seen, wrong, fixed: {}, tagList: [], days: {}, done: {}, log: [], recent: [], dev: {} }));
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Karta postavy' }).click();
+  await goTab(page, 'me');
   const prep = page.locator('.skill', { hasText: 'Předložky' });
   await expect(prep.locator('.cefr')).toHaveText('A2');
   await expect(prep.locator('.cefr-line')).toContainText('A2 ✓');
@@ -353,7 +358,7 @@ test('listening uses the pre-recorded clips: right voice per speaker, works from
   expect(loaded).toHaveLength(res.n);
   expect(loaded.every((k) => idx.clips.includes(k))).toBe(true);
   // the voice test buttons in Settings play the female and the male recording
-  await page.locator('details#settings summary').click();
+  await openSettings(page);
   await page.evaluate(() => { window.__played = []; });
   await page.getByRole('button', { name: 'Vyzkoušet ženský', exact: true }).click();
   await page.getByRole('button', { name: 'Vyzkoušet mužský', exact: true }).click();
@@ -373,7 +378,7 @@ test('listening uses the pre-recorded clips: right voice per speaker, works from
 test('sound diagnostic shows what the phone reports', async ({ page }) => {
   await page.goto('./');
   await page.evaluate(() => window.DU_SPEAK.ready());
-  await page.locator('details#settings summary').click();
+  await openSettings(page);
   await page.getByRole('button', { name: 'Diagnostika zvuku' }).click();
   const pre = page.locator('#settings pre');
   await expect(pre).toContainText('nahrávky: ' );
