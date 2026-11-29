@@ -5,6 +5,8 @@
    DU_DICT.lookup(word)      -> Promise<[entry]>  exact word or inflected form
    DU_DICT.search(query)     -> Promise<{ exact: [entry], more: [entry], cz: bool }>
    DU_DICT.czToDe(czech)     -> Promise<[entry]>  German words the dictionary gives as translations of a Czech word
+   DU_DICT.frequent(lo, hi)  -> Promise<[entry]>  common nouns/verbs/adjectives/adverbs with a Czech translation, rank lo < r <= hi
+   DU_DICT.formsOf(word)     -> [form]            inflected forms of a common word, lowercase (needs load() first)
    DU_DICT.ready()           -> bool
    DU_DICT.downloadAll(onProgress) -> Promise   fetch every shard so the whole dictionary works offline */
 (function () {
@@ -154,8 +156,28 @@
     });
   }
 
+  // words to learn next: the most frequent first, skipping inflected forms that have their own entry (geschrieben → schreiben)
+  function frequent(lo, hi) {
+    return load().then(function () {
+      return core.entries.filter(function (e) {
+        if (!e.r || e.r <= lo || e.r > hi || !e.cs || !e.cs.length || !/^(noun|verb|adj|adv)$/.test(e.p)) return false;
+        var lem = core.forms[e.w.toLowerCase()];
+        return !(lem && lem.length && lem.indexOf(e.w) < 0 && lem.indexOf(e.w.toLowerCase()) < 0);
+      }).sort(byRank);
+    });
+  }
+  var formIndex = null;
+  function formsOf(word) {
+    if (!core) return [];
+    if (!formIndex) {
+      formIndex = {};
+      Object.keys(core.forms).forEach(function (f) { core.forms[f].forEach(function (l) { var k = l.toLowerCase(); (formIndex[k] = formIndex[k] || []).push(f); }); });
+    }
+    return (formIndex[String(word).toLowerCase()] || []).slice();
+  }
+
   window.DU_DICT = {
-    load: load, cacheCore: cacheCore, lookup: lookup, search: search, downloadAll: downloadAll, czToDe: czToDe,
+    load: load, cacheCore: cacheCore, lookup: lookup, search: search, downloadAll: downloadAll, czToDe: czToDe, frequent: frequent, formsOf: formsOf,
     ready: function () { return !!core; },
     info: function () { return info; },
     fold: fold

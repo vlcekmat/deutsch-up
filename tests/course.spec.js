@@ -276,7 +276,7 @@ test('vocabulary from exercises lands in my words: past practice and new answers
   await page.locator('#back').click();
   await goTab(page, 'dict');
   await page.locator('.dict').getByRole('button', { name: /Moje slovíčka \(\d+\)/ }).click();
-  await page.locator('.dict').getByRole('button', { name: 'Zapnuto' }).click();
+  await page.locator('.dict .row', { hasText: 'automaticky' }).getByRole('button', { name: 'Zapnuto' }).click();
   expect(await page.evaluate(() => localStorage.getItem('de-autowords-v1'))).toBe('off');
 });
 

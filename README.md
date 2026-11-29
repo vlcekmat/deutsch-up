@@ -52,6 +52,11 @@ zase načíst a sloučit.
 - **Slovník** (karta Slovník, v cvičení lupa nahoře nebo klepnutí na slovo): 168 000 německých hesel z Wiktionary, hledání i podle tvaru
   (ging → gehen) a česky (pes → der Hund). Bez českého překladu ukáže anglický překlad a německý výklad.
   Slova jde přidat do **Mých slovíček**, která se procvičují s opakováním.
+- **Rozšířit slovní zásobu** (Slovník → Moje slovíčka, nebo Procvičit → Nová slovíčka): návrhy nových slov podle úrovně
+  (A1 / A2 / B1, od nejčastějších) a přidání vlastního slova – slovník doplní člen, množné číslo a tvary sloves, vlastní
+  český význam má přednost. Slova z Mých slovíček se přimíchávají do lekcí a procvičování (1–3 na cvičení, nejdřív ta na řadě)
+  v různých úlohách: překlad, význam, člen, množné číslo, Präteritum, Perfekt, 2. stupeň a doplnění do příkladové věty.
+  Úkoly z kurzu, ve kterých tvoje slova jsou, dostanou přednost. Vypnout: Moje slovíčka → Používat moje slovíčka v lekcích.
 - **Karta postavy** (karta Já): 13 dovedností s úrovní a XP, dosažená úroveň A1–B1 a další cíl. Dosažená úroveň už nespadne,
   ukazuje se, co máš za sebou (žádná procenta úspěšnosti); nezačaté dovednosti jsou schované v „Ještě tě čeká“.
 - **Vzhled**: světlý / tmavý / podle systému a barva zvýraznění (Já → Nastavení → Vzhled).

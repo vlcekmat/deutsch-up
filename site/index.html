@@ -577,6 +577,19 @@ details textarea { font-size: 16px; }
 
   var OK_LINES = ['Přesně tak.', 'Sedí.', 'Správně.', 'Dobře, jedeme dál.'];
 
+  // The browser's el.append(null) inserts the text "null" (it showed up under correct answers whenever a helper
+  // like diagList() had nothing to say). Like h(), treat null / undefined / false as "nothing" everywhere.
+  [window.Element, window.DocumentFragment].forEach(function (C) {
+    if (!C) return;
+    ['append', 'prepend', 'replaceChildren'].forEach(function (m) {
+      var orig = C.prototype[m];
+      if (!orig || orig._du) return;
+      var f = function () { return orig.apply(this, Array.prototype.filter.call(arguments, function (x) { return x !== null && x !== undefined && x !== false; })); };
+      f._du = true;
+      C.prototype[m] = f;
+    });
+  });
+
   function h(tag, props) {
     var el = document.createElement(tag);
     var p = props || {};
@@ -2120,16 +2133,82 @@ details textarea { font-size: 16px; }
     var gl = e.gl && e.gl[0] ? e.gl[0][1] : '';
     return headword(e) + ' – ' + (en ? 'anglicky: ' + en : '') + (en && gl ? '; ' : '') + (gl ? 'význam: ' + gl : '');
   }
-  function addWord(e) {
+  // grammar the word exercises use: plural, verb forms, comparative and an example sentence with the word in it
+  function gramOf(e, w) {
+    var x = { x: 1 };
+    if (e.p === 'noun') { if (e.g) x.g = e.g; if (e.pl) x.pl = e.pl; }
+    if (e.p === 'verb') ['pr', 'pt', 'p2', 'aux'].forEach(function (k) { if (e[k]) x[k] = String(e[k]); });
+    if (e.p === 'adj' && e.cmp) x.cmp = e.cmp;
+    var ex = exampleGap(e.ex, w || e.w, e);
+    if (ex) { x.ex = ex[0]; x.exf = ex[1]; }
+    return x;
+  }
+  // the first short example sentence that contains the word (or one of its forms) as a whole word
+  function exampleGap(text, word, e) {
+    if (!text) return null;
+    var bare = String(word).replace(/^(der|die|das) /, ''), low = bare.toLowerCase();
+    var forms = [low].concat(DICT && DICT.formsOf ? DICT.formsOf(bare) : [], e ? [e.pl, e.pr, e.pt, e.p2, e.cmp] : []).filter(function (f) {
+      // "gehen" lists "ich", "wir" as forms (from "ich gehe"): keep only forms that look like the word
+      return f && !/\s/.test(f) && f.slice(0, 2).toLowerCase() === low.slice(0, 2);
+    }).map(function (f) { return f.toLowerCase(); });
+    var sents = String(text).match(/[^.!?]+[.!?]*/g) || [];
+    for (var i = 0; i < sents.length; i++) {
+      var sn = sents[i].trim();
+      if (sn.length < 12 || sn.length > 110) continue;
+      var toks = sn.match(/[A-Za-zÄÖÜäöüß]+/g) || [];
+      for (var j = 0; j < toks.length; j++) if (forms.indexOf(toks[j].toLowerCase()) >= 0 && toks.length >= 3) return [sn, toks[j]];
+    }
+    return null;
+  }
+  function addWord(e, extra) {
     var key = wordKey(e), now = Date.now(), old = prog.words[key] || {};
     var cz = czOf(e, 3);
     var en = uniq((e.en || []).map(function (c) { return c[1]; })).slice(0, 2).join(', ');
-    prog.words[key] = {
+    prog.words[key] = Object.assign({
       w: headword(e), p: e.p || '', g: e.g || '', pl: e.pl || '', cs: cz,
       def: cz ? '' : (en ? 'EN: ' + en : (e.gl && e.gl[0] ? e.gl[0][1] : '')),
       a: now, d: num(old.d), s: old.s && num(old.d) < num(old.a) ? old.s : [0, today(), now]
-    };
+    }, gramOf(e), extra || {});
     touch(); syncSoon(2000); mineCount();
+  }
+  // a word you type in yourself: the dictionary fills in the grammar, your translation wins
+  function addOwnWord(de, cz) {
+    de = String(de || '').trim().replace(/\s+/g, ' '); cz = String(cz || '').trim();
+    var m = de.match(/^(der|die|das) (.+)$/i), art = m ? m[1].toLowerCase() : '', bare = m ? m[2] : de;
+    if (!bare) return Promise.reject(new Error('Napiš německé slovo.'));
+    var look = DICT && !/\s/.test(bare) ? DICT.lookup(bare).catch(function () { return []; }) : Promise.resolve([]);
+    return look.then(function (list) {
+      var e = list.filter(function (x) { return !x._guess && x.w.toLowerCase() === bare.toLowerCase() && (!art || x.p === 'noun'); })[0];
+      if (!e && !cz) throw new Error('„' + bare + '“ ve slovníku není – napiš k němu i český význam.');
+      if (!e) e = { w: art ? bare.charAt(0).toUpperCase() + bare.slice(1) : bare, p: art ? 'noun' : '', g: art ? { der: 'm', die: 'f', das: 'n' }[art] : '' };
+      if (art && e.p === 'noun') e = Object.assign({}, e, { g: { der: 'm', die: 'f', das: 'n' }[art] });
+      var extra = { src: 'own' };
+      if (cz) { extra.cs = cz; extra.def = ''; }
+      addWord(e, extra);
+      return prog.words[wordKey(e)];
+    });
+  }
+  // words saved before the grammar was stored: look it up once the dictionary is loaded
+  var enriching = false;
+  function enrichWords() {
+    if (!DICT || enriching) return;
+    var todo = Object.keys(prog.words).filter(function (k) { var r = prog.words[k]; return isObj(r) && !r.x && myWord(k); });
+    if (!todo.length) return;
+    enriching = true;
+    var changed = false;
+    var step = function () {
+      var k = todo.shift();
+      if (!k) { enriching = false; if (changed) saveLocal(); return; }
+      var r = prog.words[k], art = (String(r.w).match(/^(der|die|das) /) || [])[1];
+      DICT.lookup(k).then(function (list) {
+        var e = list.filter(function (x) { return !x._guess && x.w === k && (!r.p || x.p === r.p) && (!art || x.p === 'noun'); })[0];
+        var g = e ? gramOf(e, r.w) : { x: 1 };
+        Object.keys(g).forEach(function (f) { if (r[f] === undefined || r[f] === '') r[f] = g[f]; });
+        if (!r.p && e) r.p = e.p;
+        changed = true;
+      }, function () { /* offline: try again next time */ }).then(step);
+    };
+    DICT.load().then(step, function () { enriching = false; });
   }
   /* encountered vocabulary goes into "Moje slovíčka" automatically (can be switched off) */
   var AUTO_KEY = 'de-autowords-v1';
@@ -2174,23 +2253,113 @@ details textarea { font-size: 16px; }
   function removeWord(key) { if (prog.words[key]) { prog.words[key].d = Date.now(); touch(); syncSoon(2000); } mineCount(); }
   function mineCount() { var t = document.getElementById('mine-tab'); if (t) t.textContent = 'Moje slovíčka (' + myWordList().length + ')'; }
   function wordsDue() { var t = today(); return myWordList().filter(function (w) { return !w.s || w.s[1] <= t; }); }
-  function wordCard(w, others) {
-    var mean = w.cs || w.def || '?';
-    // with enough words, every other review asks for the meaning instead (recognition)
-    if (others.length >= 3 && (num(w.s && w.s[0]) % 2 === 1)) {
-      var opts = shuffle([mean].concat(shuffle(others.map(function (o) { return o.cs || o.def; }).filter(function (x) { return x && x !== mean; })).slice(0, 3)));
-      return { id: 'w:' + w.key, kind: 'choice', _word: w.key, _g: 'slov', tag: 'Moje slovíčka', q: 'Co znamená „' + w.w + '“?', options: opts, answer: opts.indexOf(mean),
-        short: w.w + ' = ' + mean + '.', explain: w.w + (w.pl ? ', die ' + w.pl : '') + ' = ' + mean + '.' };
-    }
+  // One exercise for a word from "Moje slovíčka". Besides translating it there are grammar tasks
+  // (article, plural, Präteritum, Perfekt, comparative) and the word in an example sentence.
+  var WORD_KINDS = ['tr', 'mean', 'art', 'pl', 'pt', 'pf', 'cmp', 'ex'];
+  function wordKinds(w, others) {
     var bare = w.w.replace(/^(der|die|das) /, '');
-    return { id: 'w:' + w.key, kind: 'fill', _word: w.key, _g: 'slov', tag: 'Moje slovíčka', lemma: w.w,
+    var ok = {
+      tr: true,
+      mean: others.length >= 3 && !!(w.cs || w.def),
+      art: w.p === 'noun' && /^[mfn]$/.test(w.g || ''),
+      pl: w.p === 'noun' && !!w.pl && /^[A-Za-zÄÖÜäöüß]+$/.test(w.pl) && w.pl !== bare,
+      pt: w.p === 'verb' && !!w.pt && w.pt !== bare,
+      pf: w.p === 'verb' && !!w.p2 && /^(haben|sein)(\/(haben|sein))?$/.test(w.aux || ''),
+      cmp: w.p === 'adj' && !!w.cmp && w.cmp !== bare,
+      ex: !!(w.ex && w.exf && w.ex.indexOf(w.exf) >= 0)
+    };
+    return WORD_KINDS.filter(function (k) { return ok[k]; });
+  }
+  function wordCard(w, others, kind) {
+    var mean = w.cs || w.def || '?', bare = w.w.replace(/^(der|die|das) /, '');
+    var kinds = wordKinds(w, others || []);
+    if (!kind || kinds.indexOf(kind) < 0) {
+      // translating it is the core skill; the rest keep it fresh and use the word in context
+      kind = kinds.length > 1 && Math.random() < 0.7 ? kinds[1 + Math.floor(Math.random() * (kinds.length - 1))] : 'tr';
+      if (kind === 'mean' && kinds.length > 2 && Math.random() < 0.5) kind = kinds[2 + Math.floor(Math.random() * (kinds.length - 2))];
+    }
+    var base = { id: 'w:' + w.key + (kind === 'tr' ? '' : ':' + kind), _word: w.key, _g: 'slov', tag: 'Moje slovíčka', lemma: w.w,
+      short: w.w + (w.pl ? ', die ' + w.pl : '') + ' = ' + mean + '.', explain: w.w + (w.pl ? ', die ' + w.pl : '') + ' = ' + mean + '.\nSlovo z tvého slovníku.' };
+    var verb = w.w + ' (' + mean + ')';
+    var forms = (w.pr ? 'er ' + w.pr + ', ' : '') + (w.pt ? w.pt + ', ' : '') + (w.p2 ? (/^sein/.test(w.aux || '') ? 'ist ' : 'hat ') + w.p2 : '');
+    if (kind === 'mean') {
+      var opts = shuffle([mean].concat(shuffle(others.map(function (o) { return o.cs || o.def; }).filter(function (x) { return x && x !== mean; })).slice(0, 3)));
+      return Object.assign(base, { kind: 'choice', q: 'Co znamená „' + w.w + '“?', options: opts, answer: opts.indexOf(mean) });
+    }
+    if (kind === 'art') {
+      var art = ART_OF[w.g];
+      return Object.assign(base, { kind: 'choice', q: 'Jaký člen má „' + bare + '“ (' + mean + ')?', options: ['der', 'die', 'das'], answer: ['der', 'die', 'das'].indexOf(art),
+        short: art + ' ' + bare + ' – ' + { m: 'mužský', f: 'ženský', n: 'střední' }[w.g] + ' rod.', explain: art + ' ' + bare + (w.pl ? ', die ' + w.pl : '') + ' = ' + mean + '. Člen se uč vždycky se slovem.' });
+    }
+    if (kind === 'pl') {
+      return Object.assign(base, { kind: 'fill', prompt: w.w + ' (' + mean + ') – množné číslo: die ___', answer: [w.pl],
+        hint: 'Začíná na „' + w.pl.slice(0, Math.min(3, w.pl.length - 1)) + '“', explain: w.w + ', die ' + w.pl + ' = ' + mean + '.' });
+    }
+    if (kind === 'pt') {
+      return Object.assign(base, { kind: 'fill', prompt: verb + ' – Präteritum: er/sie ___', answer: [w.pt],
+        hint: 'Začíná na „' + w.pt.slice(0, 2) + '“', short: forms + '.', explain: w.w + ': ' + forms + ' = ' + mean + '.' });
+    }
+    if (kind === 'pf') {
+      var auxes = String(w.aux).split('/').map(function (a) { return a === 'sein' ? 'ist' : 'hat'; });
+      return Object.assign(base, { kind: 'fill', prompt: verb + ' – Perfekt: er ___', answer: auxes.map(function (a) { return a + ' ' + w.p2; }),
+        hint: 'hat / ist + příčestí (začíná na „' + w.p2.slice(0, 3) + '“)', short: forms + '.', explain: w.w + ': ' + forms + ' = ' + mean + '.' });
+    }
+    if (kind === 'cmp') {
+      return Object.assign(base, { kind: 'fill', prompt: w.w + ' (' + mean + ') – 2. stupeň: ___ als', answer: [w.cmp],
+        hint: 'Přidej -er' + (w.cmp.replace(/[^äöü]/g, '') ? ' (pozor na přehlásku)' : ''), explain: w.w + ' – ' + w.cmp + ' = ' + mean + '.' });
+    }
+    if (kind === 'ex') {
+      // the same form as the dictionary word: recall it from the meaning; another form: build it from the word
+      var i = w.ex.indexOf(w.exf), same = w.exf.toLowerCase() === bare.toLowerCase();
+      return Object.assign(base, { kind: 'fill', prompt: w.ex.slice(0, i) + '___' + w.ex.slice(i + w.exf.length) + ' (' + (same ? mean : w.w + ' = ' + mean) + ')', answer: [w.exf],
+        hint: same ? 'Začíná na „' + w.exf.charAt(0) + '“' : 'Tvar slova „' + w.w + '“, začíná na „' + w.exf.slice(0, 2) + '“', short: w.ex,
+        explain: w.ex + '\n' + w.w + ' = ' + mean + '.' });
+    }
+    return Object.assign(base, { kind: 'fill',
       prompt: (w.cs ? w.cs : '(' + w.def + ')') + ' → ___' + (w.p === 'noun' ? ' (člen + slovo)' : ''),
       answer: [w.w], hint: 'Začíná na „' + bare.charAt(0) + '“' + (w.p === 'noun' && w.g ? ', ' + { m: 'mužský', f: 'ženský', n: 'střední' }[w.g[0]] + ' rod' : ''),
-      short: w.w + (w.pl ? ', die ' + w.pl : '') + '.', explain: w.w + (w.pl ? ', die ' + w.pl : '') + ' = ' + mean + '.\nSlovo z tvého slovníku.' };
+      short: w.w + (w.pl ? ', die ' + w.pl : '') + '.' });
+  }
+  // a few of my words for a lesson: the ones due first, then the ones practised longest ago
+  var MIX_KEY = 'de-mixwords-v1';
+  function mixWords() { try { return localStorage.getItem(MIX_KEY) !== 'off'; } catch (e) { return true; } }
+  function wordsForLesson(k) {
+    var all = myWordList(), t = today();
+    if (!all.length || !mixWords()) return [];
+    var due = all.filter(function (w) { return !w.s || w.s[1] <= t; }).sort(function (a, b) { return num(a.s && a.s[1]) - num(b.s && b.s[1]); });
+    var rest = all.filter(function (w) { return due.indexOf(w) < 0; }).sort(function (a, b) { return num(a.s && a.s[2]) - num(b.s && b.s[2]); });
+    return due.concat(rest).slice(0, k).map(function (w) { return wordCard(w, all.filter(function (o) { return o.key !== w.key; })); });
+  }
+  // the lesson's own tasks keep their order; my words go in between (never first)
+  function mixIn(items, extra) {
+    var out = items.slice();
+    extra.forEach(function (x) { out.splice(1 + Math.floor(Math.random() * out.length), 0, x); });
+    return out;
+  }
+  // words in my list, in any form I'm likely to meet (Hund, Hunde, ging, gegangen …)
+  function myFormSet() {
+    var set = {};
+    myWordList().forEach(function (w) {
+      var bare = w.w.replace(/^(der|die|das) /, '');
+      [bare, w.pl, w.pr, w.pt, w.p2, w.cmp].concat(DICT && DICT.ready() && DICT.formsOf ? DICT.formsOf(bare) : []).forEach(function (f) {
+        if (f && f.length > 2 && f.slice(0, 2).toLowerCase() === bare.slice(0, 2).toLowerCase()) set[String(f).toLowerCase()] = 1;
+      });
+    });
+    return set;
+  }
+  function itemText(it) {
+    return [it.prompt && String(it.prompt).replace('___', arr(it.answer)[0]), it.q, it.text, it.kind === 'sentence' || it.kind === 'order' ? arr(it.answer)[0] : '']
+      .concat(it.kind === 'choice' && Array.isArray(it.options) ? it.options : []).filter(Boolean).join(' ');
+  }
+  function usesMyWords(it, set) {
+    var toks = itemText(it).match(/[A-Za-zÄÖÜäöüß]+/g) || [];
+    for (var i = 0; i < toks.length; i++) if (set[toks[i].toLowerCase()]) return true;
+    return false;
   }
   function trackWord(it, ok) {
     var r = prog.words[it._word];
-    if (r) r.s = srsNext(r.s, ok);
+    // a word that isn't due yet (mixed into a lesson) keeps its schedule when it's right; a mistake brings it back tomorrow
+    if (r) r.s = ok && r.s && r.s[1] > today() ? [num(r.s[0]), r.s[1], Date.now()] : srsNext(r.s, ok);
     if (!retryMode) {
       bumpSkill('slovicka', ok);
       var dk = dayKey(), dd = prog.days[dk] || (prog.days[dk] = { n: 0, ok: 0 });
@@ -2235,9 +2404,16 @@ details textarea { font-size: 16px; }
   function pickItems(pool, n) {
     var groups = {};
     pool.forEach(function (it) { var c = prog.seen[it.id] || 0; (groups[c] = groups[c] || []).push(it); });
-    var out = [];
+    var out = [], mine = null;
     Object.keys(groups).map(Number).sort(function (a, b) { return a - b; }).forEach(function (c) {
-      if (out.length < n) out = out.concat(shuffle(groups[c]).slice(0, n - out.length));
+      if (out.length >= n) return;
+      var g = shuffle(groups[c]);
+      // among tasks seen equally often, the ones with words from "Moje slovíčka" come first
+      if (g.length > n - out.length && mixWords()) {
+        if (!mine) mine = myFormSet();
+        g = g.filter(function (it) { return usesMyWords(it, mine); }).concat(g.filter(function (it) { return !usesMyWords(it, mine); }));
+      }
+      out = out.concat(g.slice(0, n - out.length));
     });
     return out;
   }
@@ -2319,6 +2495,10 @@ details textarea { font-size: 16px; }
       mode = g ? g.title : '';
     }
     if (!items.length) return;
+    // lessons and practice also bring back a few words from "Moje slovíčka"
+    if (sp ? /^__(skill|tag|weak)/.test(setId) && setId !== '__skill:slovicka' : !setById[setId].all) {
+      items = mixIn(items, wordsForLesson(items.length >= 12 ? 3 : items.length >= 6 ? 2 : 1));
+    }
     session = { setId: setId, n: n, blockKey: blockKey };
     var o = {
       id: 'bank-' + setId + '-' + Date.now(), title: title, mode: mode, bank: true, setId: setId,
@@ -2861,8 +3041,9 @@ details textarea { font-size: 16px; }
           function () { startSession('__due', 20, null); }, { disabled: nDue === 0, go: nDue ? 'Spustit' : '✓' }),
         navRow('Moje chyby', nWrong ? nWrong + ' úkolů čeká na opravu' : 'zatím žádné chyby', function () { startSession('__wrong', 15, null); }, { disabled: nWrong === 0, go: 'Spustit' }),
         navRow('Slabá místa', weak.length ? 'témata s nejvíc chybami' : 'zatím žádná', function () { startSession('__weak', 12, null); }, { disabled: !weak.length, go: 'Spustit' }),
-        navRow('Moje slovíčka', nWords ? nWords + ' slov' + (nWDue ? ' · ' + nWDue + ' na řadě' : '') : 'přidej si slova ze slovníku nebo klepnutím na slovo',
-          function () { startSession('__words', 15, null); }, { disabled: nWords === 0, go: 'Spustit' })));
+        navRow('Moje slovíčka', nWords ? nWords + (nWords === 1 ? ' slovo' : nWords < 5 ? ' slova' : ' slov') + (nWDue ? ' · ' + nWDue + ' na řadě' : '') : 'přidej si slova ze slovníku nebo klepnutím na slovo',
+          function () { startSession('__words', 15, null); }, { disabled: nWords === 0, go: 'Spustit' }),
+        DICT ? navRow('Nová slovíčka', 'rozšiř si slovní zásobu – návrhy podle úrovně nebo vlastní slovo', function () { dictTab = 'mine'; setTab('dict'); }, { go: 'Přidat' }) : null));
     if (weak.length) {
       rev.append(h('p', { class: 'sub', text: 'Nejčastější chyby podle témat – klepnutím procvičíš:' }),
         h('div', { class: 'weak' }, weak.map(function (r) {
@@ -3084,24 +3265,110 @@ details textarea { font-size: 16px; }
       if (seq === dictSeq) results.replaceChildren(h('p', { class: 'err', text: 'Slovník se nepodařilo načíst. Poprvé je potřeba internet, pak funguje offline.' }));
     });
   }
+  function toggleRow(label, sub, on, flip) {
+    return h('div', { class: 'row', style: 'cursor:default' }, h('span', {}, label, h('small', { text: sub })),
+      h('button', { class: 'mini', type: 'button', 'aria-pressed': on ? 'true' : 'false', text: on ? 'Zapnuto' : 'Vypnuto', onclick: flip }));
+  }
   function mineList(results) {
-    var list = myWordList().sort(function (a, b) { return num(b.a) - num(a.a); });
-    var t = today();
-    var kids = [];
-    var on = autoWords();
-    kids.push(h('div', { class: 'row', style: 'cursor:default' },
-      h('span', {}, 'Přidávat slovíčka z cvičení automaticky', h('small', { text: on ? 'Slova z úkolů na slovní zásobu a slova, na která v cvičení klepneš, se přidají sama.' : 'Vypnuto – slova přidáváš jen ručně.' })),
-      h('button', { class: 'mini', type: 'button', 'aria-pressed': on ? 'true' : 'false', text: on ? 'Zapnuto' : 'Vypnuto', onclick: function () { setAutoWords(!on); renderDict(); } })));
-    if (!list.length) kids.push(h('p', { class: 'sub', text: 'Zatím tu nic není. Slovo přidáš ve slovníku tlačítkem „Přidat do mých slovíček“ nebo klepnutím na německé slovo v cvičení.' }));
-    else kids.push(h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', text: 'Procvičit slovíčka', onclick: function () { closeDict(); startSession('__words', 15, null); } })));
-    kids.push(h('ul', { class: 'reslist' }, list.map(function (w) {
-      var due = !w.s || w.s[1] <= t;
-      var li = h('li', {}, h('div', { class: 'row', style: 'cursor:default' },
-        h('span', {}, w.w + (w.pl ? ', die ' + w.pl : ''), h('small', { text: (w.cs || w.def || '') + ' · ' + (due ? 'na řadě dnes' : 'další opakování za ' + (w.s[1] - t) + ' d') + (w.src === 'auto' ? ' · z cvičení' : w.src === 'tap' ? ' · klepnuto v cvičení' : '') })),
-        h('button', { class: 'mini', type: 'button', text: 'Odebrat', onclick: function () { removeWord(w.key); li.remove(); } })));
-      return li;
-    })));
-    results.replaceChildren.apply(results, kids);
+    var on = autoWords(), mix = mixWords();
+    var listEl = h('div', { style: 'display:grid;gap:12px' });
+    var fillList = function () {
+      var list = myWordList().sort(function (a, b) { return num(b.a) - num(a.a); });
+      var t = today();
+      mineCount();
+      if (!list.length) { listEl.replaceChildren(h('p', { class: 'sub', text: 'Zatím tu nic není. Přidej si slova výše, ve slovníku tlačítkem „Přidat do mých slovíček“ nebo klepnutím na německé slovo v cvičení.' })); return; }
+      listEl.replaceChildren(
+        h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'button', text: 'Procvičit slovíčka', onclick: function () { closeDict(); startSession('__words', 15, null); } })),
+        h('ul', { class: 'reslist', id: 'mine-list' }, list.map(function (w) {
+          var due = !w.s || w.s[1] <= t;
+          var li = h('li', {}, h('div', { class: 'row', style: 'cursor:default' },
+            h('span', {}, w.w + (w.pl ? ', die ' + w.pl : ''), h('small', { text: (w.cs || w.def || '') + ' · ' + (due ? 'na řadě dnes' : 'další opakování za ' + (w.s[1] - t) + ' d') +
+              ({ auto: ' · z cvičení', tap: ' · klepnuto v cvičení', own: ' · vlastní', 'new': ' · nové' }[w.src] || '') })),
+            h('button', { class: 'mini', type: 'button', text: 'Odebrat', onclick: function () { removeWord(w.key); li.remove(); mineCount(); } })));
+          return li;
+        })));
+    };
+    results.replaceChildren(growBox(fillList),
+      toggleRow('Používat moje slovíčka v lekcích', mix ? 'Do lekcí a procvičování se přimíchají 1–3 tvoje slova a přednost dostanou úkoly, ve kterých jsou.' : 'Vypnuto – slovíčka procvičuješ jen zvlášť.',
+        mix, function () { try { localStorage.setItem(MIX_KEY, mix ? 'off' : 'on'); } catch (e) { /* ignore */ } renderDict(); }),
+      toggleRow('Přidávat slovíčka z cvičení automaticky', on ? 'Slova z úkolů na slovní zásobu a slova, na která v cvičení klepneš, se přidají sama.' : 'Vypnuto – slova přidáváš jen ručně.',
+        on, function () { setAutoWords(!on); renderDict(); }),
+      listEl);
+    fillList();
+  }
+
+  /* --- growing the vocabulary: suggested common words by level, or any word you type in --- */
+  var VLVLS = [['A1', 0, 1000, 'nejběžnější slova'], ['A2', 1000, 2500, 'běžná slova'], ['B1', 2500, 6000, 'méně častá slova']];
+  var VLVL_KEY = 'de-vocab-lvl', sugSkip = {};
+  function vocabLevel() { try { return localStorage.getItem(VLVL_KEY) || 'A2'; } catch (e) { return 'A2'; } }
+  function growBox(onAdd) {
+    var box = h('section', { class: 'card', id: 'grow', style: 'gap:10px' }, h('h2', { text: 'Rozšířit slovní zásobu' }),
+      h('p', { class: 'sub', text: 'Přidaná slova se objeví v lekcích i v procvičování – v překladu, se členem, v množném čísle, v minulém čase a ve větě.' }));
+    // your own word
+    var de = h('input', { class: 'ta', type: 'text', placeholder: 'Německy, např. der Hund', 'aria-label': 'Nové slovo německy', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'next', style: 'min-height:0' });
+    var cz = h('input', { class: 'ta', type: 'text', placeholder: 'Česky (nepovinné)', 'aria-label': 'Význam česky', enterkeyhint: 'done', style: 'min-height:0' });
+    var msg = h('p', { class: 'sub', 'aria-live': 'polite' });
+    var addBtn = h('button', { class: 'btn', type: 'button', text: '+ Přidat slovo' });
+    var addOwn = function () {
+      if (!de.value.trim()) { de.focus(); return; }
+      addBtn.disabled = true;
+      addOwnWord(de.value, cz.value).then(function (w) {
+        addBtn.disabled = false; de.value = ''; cz.value = '';
+        msg.className = 'sub'; msg.textContent = '✓ Přidáno: ' + w.w + ' = ' + (w.cs || w.def || '?');
+        onAdd();
+      }, function (err) { addBtn.disabled = false; msg.className = 'err'; msg.textContent = err.message; });
+    };
+    addBtn.addEventListener('click', addOwn);
+    de.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); cz.focus(); } });
+    cz.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addOwn(); } });
+    box.append(h('span', { class: 'lbl', text: 'Vlastní slovo' }), de, cz, h('div', { class: 'actions' }, addBtn), msg);
+
+    // suggestions
+    var lvl = vocabLevel();
+    var sugEl = h('div', { style: 'display:grid;gap:8px', 'aria-live': 'polite' });
+    var lvlBtns = h('div', { class: 'wtabs', role: 'group', 'aria-label': 'Úroveň návrhů' }, VLVLS.map(function (L) {
+      return h('button', { class: 'wtab', type: 'button', 'aria-pressed': L[0] === lvl ? 'true' : 'false', text: L[0], 'aria-label': L[0] + ' – ' + L[3], onclick: function () {
+        lvl = L[0]; try { localStorage.setItem(VLVL_KEY, lvl); } catch (e) { /* ignore */ }
+        lvlBtns.querySelectorAll('.wtab').forEach(function (b) { b.setAttribute('aria-pressed', b.textContent === lvl ? 'true' : 'false'); });
+        lvlSub.textContent = VLVLS.filter(function (x) { return x[0] === lvl; })[0][3] + ', od nejčastějších';
+        load();
+      } });
+    }));
+    var load = function () {
+      if (!DICT || !DICT.frequent) { sugEl.replaceChildren(h('p', { class: 'sub', text: 'Návrhy potřebují slovník.' })); return; }
+      var L = VLVLS.filter(function (x) { return x[0] === lvl; })[0];
+      sugEl.replaceChildren(h('p', { class: 'meta', text: 'Hledám slova…' }));
+      DICT.frequent(L[1], L[2]).then(function (all) {
+        var seen = {};
+        var list = all.filter(function (e) {
+          // language names (das Armenisch) are frequent only because of the adjective
+          if (prog.words[e.w] || sugSkip[e.w] || seen[e.w] || (e.p === 'noun' && /isch$/.test(e.w))) return false;
+          seen[e.w] = 1; return true;
+        }).slice(0, 8);
+        if (!list.length) { sugEl.replaceChildren(h('p', { class: 'sub', text: 'Na téhle úrovni už máš všechna slova. Zkus vyšší.' })); return; }
+        var btns = [];
+        var rows = h('ul', { class: 'reslist' }, list.map(function (e) {
+          var b = h('button', { class: 'mini', type: 'button', text: '+ Přidat', onclick: function () {
+            if (prog.words[e.w] && myWord(e.w)) return;
+            addWord(e, { src: 'new' }); b.textContent = '✓ Přidáno'; b.disabled = true; onAdd();
+          } });
+          btns.push(b);
+          return h('li', {}, h('div', { class: 'row', style: 'cursor:default' },
+            h('span', { class: 'grow' }, headword(e), h('small', { text: czOf(e, 3) + (e.p === 'verb' && e.pt ? ' · ' + e.pt + ', ' + (/^sein/.test(e.aux || '') ? 'ist ' : 'hat ') + (e.p2 || '') : e.pl ? ' · die ' + e.pl : '') })),
+            b));
+        }));
+        sugEl.replaceChildren(rows, h('div', { class: 'actions' },
+          h('button', { class: 'btn', type: 'button', text: 'Přidat všechna', onclick: function () {
+            list.forEach(function (e, i) { if (!myWord(e.w)) { addWord(e, { src: 'new' }); btns[i].textContent = '✓ Přidáno'; btns[i].disabled = true; } });
+            onAdd();
+          } }),
+          h('button', { class: 'btn ghost', type: 'button', text: 'Jiná slova', onclick: function () { list.forEach(function (e) { sugSkip[e.w] = 1; }); load(); } })));
+      }, function () { sugEl.replaceChildren(h('p', { class: 'err', text: 'Slovník se nepodařilo načíst. Poprvé je potřeba internet.' })); });
+    };
+    var lvlSub = h('p', { class: 'sub', text: VLVLS.filter(function (x) { return x[0] === lvl; })[0][3] + ', od nejčastějších' });
+    box.append(h('span', { class: 'lbl', text: 'Návrhy nových slov' }), lvlBtns, lvlSub, sugEl);
+    load();
+    return box;
   }
 
   var settingsMsg = null;
@@ -3418,7 +3685,7 @@ details textarea { font-size: 16px; }
   });
   // warm up the dictionary (cached after the first download) once the app is idle
   if (DICT) (window.requestIdleCallback || function (f) { setTimeout(f, 2500); })(function () {
-    DICT.load().then(function () { if (navigator.serviceWorker && navigator.serviceWorker.controller) DICT.cacheCore(); }, function () {});
+    DICT.load().then(function () { if (navigator.serviceWorker && navigator.serviceWorker.controller) DICT.cacheCore(); enrichWords(); }, function () {});
   });
   // first install: once the service worker takes over, store the dictionary core for offline use
   if (DICT && 'serviceWorker' in navigator) navigator.serviceWorker.addEventListener('controllerchange', function () { if (DICT.ready()) DICT.cacheCore(); });
